@@ -19,7 +19,7 @@ MAX_IMPORT_BYTES = 16 * 1024 * 1024
 READS = {
     "listNotes": "list_notes", "linkTargets": "link_targets", "getNote": "note", "getImage": "image",
     "recentPractice": "recent_practice", "learningHistory": "learning_history", "zettelkasten": "zettelkasten",
-    "listInbox": "list_inbox", "getInboxItem": "inbox_item",
+    "listInbox": "list_inbox", "getInboxItem": "inbox_item", "listLists": "lists",
     "sourceLibrary": "source_library", "previewBibtex": "preview_bibtex",
     "sourceLinks": "source_links", "sourceDetails": "source_details", "exportBibtex": "export_bibtex",
 }
@@ -29,7 +29,7 @@ WRITES = {
     "placeNote": "place_note", "importInbox": "import_inbox", "deferInbox": "defer_inbox",
     "removeInbox": "remove_inbox", "restoreRecord": "restore_record",
     "importSources": "import_sources", "saveSource": "save_source", "deleteSource": "delete_source", "editSourceLinks": "edit_source_links",
-    "reconcileSource": "reconcile_source", "addAnnotation": "add_annotation",
+    "reconcileSource": "reconcile_source", "addAnnotation": "add_annotation", "saveList": "save_list",
 }
 
 PRACTICE = """
@@ -64,6 +64,22 @@ def headline(note):
     text = note.get("text")
     first = next((line.strip() for line in text.splitlines() if line.strip()), "") if isinstance(text, str) else ""
     return re.sub(r"^(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)", "", first)
+
+
+LIST_TAG = re.compile(r"^list-[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+def list_title(tag):
+    """list-grocery-items -> Grocery Items"""
+    return " ".join(word.capitalize() for word in tag[len("list-"):].split("-"))
+
+
+def list_tag(title):
+    """Grocery items! -> list-grocery-items"""
+    slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-") if isinstance(title, str) else ""
+    if not slug:
+        raise ValueError("Give the list a title.")
+    return "list-" + slug
 
 
 def media_type(data):
@@ -274,6 +290,47 @@ class Store:
             record["related"] = refs
             self.put(record)
         return self.note(id)
+
+    def lists(self):
+        """Lists are not records: each valid list-* tag on notes forms one."""
+        found = {}
+        for row in self.db.execute("SELECT body FROM records WHERE kind='note' ORDER BY rowid DESC"):
+            note = json.loads(row["body"])
+            title = note.get("title") if isinstance(note.get("title"), str) else ""
+            for tag in dict.fromkeys(note.get("tags", [])):
+                if isinstance(tag, str) and LIST_TAG.match(tag):
+                    found.setdefault(tag, []).append({"id": note["id"], "title": title, "label": headline(note)})
+        return sorted(({"tag": tag, "title": list_title(tag), "notes": notes} for tag, notes in found.items()),
+                      key=lambda entry: (entry["title"].casefold(), entry["tag"]))
+
+    def save_list(self, tag, title, notes):
+        """Renames the list tag on every member and patches the given note titles in one write."""
+        if not isinstance(tag, str) or not LIST_TAG.match(tag):
+            raise ValueError("Unknown list.")
+        renamed = list_tag(title)
+        if not isinstance(notes, list) or any(not isinstance(entry, dict) or not isinstance(entry.get("id"), str)
+                                              or not isinstance(entry.get("title"), str)
+                                              or len(entry["title"]) > 1_000_000 for entry in notes):
+            raise ValueError("Invalid list notes.")
+        titles = {entry["id"]: entry["title"] for entry in notes}
+        with self.transaction():
+            members = [json.loads(row["body"]) for row in self.db.execute(
+                "SELECT body FROM records WHERE kind='note' ORDER BY rowid DESC")]
+            members = [note for note in members if tag in note.get("tags", [])]
+            if not members:
+                raise ValueError("This list no longer exists.")
+            if not titles.keys() <= {note["id"] for note in members}:
+                raise ValueError("A note left this list. Reopen it before editing.")
+            for note in members:
+                record = dict(note)
+                if renamed != tag:
+                    tags = [renamed if item == tag else item for item in note["tags"]]
+                    record["tags"] = list(dict.fromkeys(tags))
+                if note["id"] in titles and titles[note["id"]] != (note.get("title") or ""):
+                    record["title"] = titles[note["id"]]
+                if record != note:
+                    self.put(record)
+        return self.lists()
 
     def zettelkasten(self):
         rows = self.db.execute("SELECT body FROM records WHERE kind='note' ORDER BY id")

@@ -133,6 +133,35 @@ class StorageTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.restore_record({"kind": "learning-event", "id": "x"})
 
+    def test_lists_from_tags_rename_and_titles(self):
+        milk, bread, novel, stray = (str(uuid4()) for _ in range(4))
+        self.store.edit_note(milk, {"title": "Milk", "tags": ["list-grocery-items", "food"]}, True)
+        self.store.edit_note(bread, {"text": "# Bread", "tags": ["list-grocery-items"]}, True)
+        self.store.edit_note(novel, {"title": "Dune", "tags": ["list-books-to-read", "list-grocery-items"]}, True)
+        self.store.edit_note(stray, {"text": "x", "tags": ["list-", "List-Caps", "list-bad--tag", "listing"]}, True)
+        lists = self.store.lists()
+        self.assertEqual([entry["title"] for entry in lists], ["Books To Read", "Grocery Items"])
+        groceries = lists[1]
+        self.assertEqual({note["id"] for note in groceries["notes"]}, {milk, bread, novel})
+        self.assertEqual(next(n for n in groceries["notes"] if n["id"] == bread), {"id": bread, "title": "", "label": "Bread"})
+
+        # Renaming onto an existing list merges; the tag appears once.
+        merged = self.store.save_list("list-grocery-items", "  Books to read! ", [
+            {"id": milk, "title": "Oat milk"}, {"id": bread, "title": ""}, {"id": novel, "title": "Dune"}])
+        self.assertEqual([entry["tag"] for entry in merged], ["list-books-to-read"])
+        self.assertEqual(self.store.note(milk)["tags"], ["list-books-to-read", "food"])
+        self.assertEqual(self.store.note(milk)["title"], "Oat milk")
+        self.assertEqual(self.store.note(novel)["tags"], ["list-books-to-read"])
+        self.assertNotIn("title", self.store.note(bread))
+
+        with self.assertRaises(ValueError):
+            self.store.save_list("list-books-to-read", " !! ", [])
+        with self.assertRaises(ValueError):
+            self.store.save_list("list-grocery-items", "Gone", [])
+        with self.assertRaises(ValueError):
+            self.store.save_list("list-books-to-read", "Books", [{"id": stray, "title": "Not a member"}])
+        self.assertEqual(self.store.note(stray)["tags"], ["list-", "List-Caps", "list-bad--tag", "listing"])
+
     def test_zettelkasten_reports_inconsistent_placements(self):
         def place(id, relation="follows"):
             return {"kind": "note", "id": id, "relation": relation}

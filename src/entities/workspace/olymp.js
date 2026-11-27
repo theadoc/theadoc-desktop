@@ -91,7 +91,7 @@ export async function logout() {
 
 const noteWrites = new Set(['saveNote', 'deleteNote', 'link', 'attachImage', 'detachImage', 'placeNote']);
 const writes = new Set([...noteWrites, 'importPractice', 'importInbox', 'deferInbox', 'removeInbox', 'restoreRecord',
-  'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation']);
+  'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation', 'saveList']);
 export async function call(method, args, observed) {
   if (!session || method === 'pickInboxFolder' || method === 'saveBibtexFile')
     return window.gestalter.call(method, ...args);

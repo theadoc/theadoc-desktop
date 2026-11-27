@@ -66,7 +66,7 @@ const methods = new Set([
   'attachImage', 'detachImage', 'getImage', 'account', 'serviceOrigin', 'importPractice', 'recentPractice', 'learningHistory',
   'zettelkasten', 'placeNote', 'pickInboxFolder', 'importInbox', 'listInbox', 'getInboxItem', 'deferInbox', 'removeInbox', 'restoreRecord',
   'previewBibtex', 'sourceLibrary', 'sourceLinks', 'sourceDetails', 'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation',
-  'exportBibtex', 'saveBibtexFile',
+  'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList',
 ]);
 
 if (!app.requestSingleInstanceLock()) {
