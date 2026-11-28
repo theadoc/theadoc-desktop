@@ -77,8 +77,10 @@ export function NoteEditor({ id, initial, onChanged, notes, inboxId, artifactId,
     setValues(draft.current);
   };
   const queue = useRef(Promise.resolve(true));
+  // Read by the blocker at navigation time, before a busy state update would render.
+  const working = useRef(false);
   const dirty = () => JSON.stringify(draft.current) !== JSON.stringify(fields(saved.current));
-  const blocker = useBlocker(() => dirty() || (saved.current !== null && busy));
+  const blocker = useBlocker(() => dirty() || (saved.current !== null && working.current));
 
   const updateNote = useCallback((next) => {
     saved.current = next;
@@ -87,6 +89,7 @@ export function NoteEditor({ id, initial, onChanged, notes, inboxId, artifactId,
   }, [onChanged]);
 
   const enqueue = useCallback((work) => {
+    working.current = true;
     setBusy(true);
     const run = queue.current.then(async () => {
       try {
@@ -99,7 +102,11 @@ export function NoteEditor({ id, initial, onChanged, notes, inboxId, artifactId,
       }
     });
     queue.current = run;
-    void run.then(() => { if (queue.current === run) setBusy(false); });
+    void run.then(() => {
+      if (queue.current !== run) return;
+      working.current = false;
+      setBusy(false);
+    });
     return run;
   }, []);
 

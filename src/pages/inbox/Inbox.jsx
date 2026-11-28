@@ -2,7 +2,7 @@ import { flushOpenEditor } from '../../features/note-edit/editorFlush';
 import { Clock, FolderUp, Plus, Trash2 } from 'lucide-react';
 import { InlineMarkdown } from '../../dumb/InlineMarkdown';
 import { useToast } from '../../dumb/Toasts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { OpenNote } from '../../features/note-edit/note-route';
 import { useRead } from '../../entities/workspace/useRead';
@@ -15,13 +15,17 @@ export function Inbox() {
   const { state } = useLocation();
   const { revision, changed } = useOutletContext();
   const { value: items, error: listError } = useRead('listInbox', undefined, revision);
+  // Items being deferred or deleted in the background; the view has already moved on.
+  const leaving = useRef(new Set());
+  const available = items?.filter((entry) => !leaving.current.has(entry.id));
   const [drawn, setDrawn] = useState();
-  const current = itemId ?? (items?.some((entry) => entry.id === drawn) ? drawn : undefined);
+  const current = itemId ?? (available?.some((entry) => entry.id === drawn) ? drawn : undefined);
   useEffect(() => {
-    if (current || !items?.length) return;
-    setDrawn(items[Math.floor(Math.random() * items.length)].id);
-  }, [current, items]);
-  const { value: item, error: itemError } = useRead('getInboxItem', current ?? null, revision);
+    if (current || !available?.length) return;
+    setDrawn(available[Math.floor(Math.random() * available.length)].id);
+  }, [current, available]);
+  const { value: item, error: itemError, stale } = useRead('getInboxItem', current ?? null, revision,
+    { keep: Boolean(current) });
   const { value: notes } = useRead('listNotes', '', revision);
   const navigate = useNavigate();
   const [newId, setNewId] = useState(() => crypto.randomUUID());
@@ -50,20 +54,33 @@ export function Inbox() {
     changed();
   });
 
-  const leave = (method) => run(async () => {
-    if (!await flushOpenEditor()) return;
+  // Move to the next item right away; the write finishes in the background.
+  const leave = async (method) => {
     const left = current;
-    const removed = await call(method, left);
-    const next = items?.find((entry) => entry.id !== left);
+    if (!left || leaving.current.has(left)) return;
+    setError('');
+    leaving.current.add(left);
+    if (!await flushOpenEditor()) {
+      leaving.current.delete(left);
+      return;
+    }
+    const next = items?.find((entry) => !leaving.current.has(entry.id));
     setNewId(crypto.randomUUID());
-    changed();
     navigate(next ? `${route}/${next.id}` : route, { replace: true });
-    if (method === 'removeInbox') toast(`Deleted ${removed.name} from the inbox.`, { action: { label: 'Undo', run: async () => {
-      await call('restoreRecord', removed);
+    try {
+      const removed = await call(method, left);
+      if (method === 'removeInbox') toast(`Deleted ${removed.name} from the inbox.`, { action: { label: 'Undo', run: async () => {
+        await call('restoreRecord', removed);
+        changed();
+        navigate(`${route}/${left}`, { replace: true });
+      } } });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      leaving.current.delete(left);
       changed();
-      navigate(`${route}/${left}`, { replace: true });
-    } } });
-  });
+    }
+  };
 
   const itemPath = `${route}/${current}`;
   useEffect(() => {
@@ -77,7 +94,7 @@ export function Inbox() {
   return <main className="flex min-h-0 flex-1 flex-col" aria-label="Plaintext inbox">
     <div className="flex items-center gap-2 border-b border-base-300 p-2">
       <span className="min-w-0 flex-1 truncate font-semibold">{item?.name}</span>
-      {items && <span className="text-sm text-base-content/60">{items.length} left</span>}
+      {available && <span className="text-sm text-base-content/60">{available.length} left</span>}
       {upload}
     </div>
     {(error || listError || itemError) && <p role="alert" className="alert alert-error">{error || listError || itemError}</p>}
@@ -85,14 +102,14 @@ export function Inbox() {
       <p role="status">Imported {report.added}. Already in inbox {report.duplicates}. Skipped {report.skipped.length}.</p>
       {!!report.skipped.length && <ul>{report.skipped.map(({ name, reason }) => <li key={name}>{name} · {reason}</li>)}</ul>}
     </div>}
-    {items?.length === 0 && <div className="flex flex-1 flex-col items-center justify-center gap-3 text-base-content/60">
+    {available?.length === 0 && <div className="flex flex-1 flex-col items-center justify-center gap-3 text-base-content/60">
       <p>The inbox is empty.</p>{upload}
     </div>}
     {item && <div className="grid min-h-0 flex-1 md:grid-cols-2">
-      <div className="flex min-h-0 flex-col border-base-300 md:border-e">
+      <div className={`flex min-h-0 flex-col border-base-300 md:border-e ${stale ? 'opacity-60' : ''}`} aria-busy={stale}>
         <div className="flex gap-2 border-b border-base-300 p-2">
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => leave('deferInbox')}><Clock size={16} /> Defer</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => leave('removeInbox')}><Trash2 size={16} /> Delete</button>
+          <button type="button" className="btn btn-sm" disabled={stale} onClick={() => leave('deferInbox')}><Clock size={16} /> Defer</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={stale} onClick={() => leave('removeInbox')}><Trash2 size={16} /> Delete</button>
         </div>
         <pre className="min-h-0 flex-1 overflow-y-auto p-3 font-sans whitespace-pre-wrap wrap-break-word">{item.text}</pre>
         {!!item.notes.length && <section aria-label="Notes from this text" className="border-t border-base-300 p-2">

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { call } from './storage';
 
-export function useRead(method, arg, revision = 0) {
+// With keep, the previous argument's value stays visible (stale: true) until the new one arrives.
+export function useRead(method, arg, revision = 0, { keep = false } = {}) {
   const [result, setResult] = useState({ value: undefined, error: '' });
   useEffect(() => {
     let current = true;
@@ -11,5 +12,6 @@ export function useRead(method, arg, revision = 0) {
     );
     return () => { current = false; };
   }, [method, arg, revision]);
-  return result.arg === arg ? result : {};
+  if (result.arg === arg) return result;
+  return keep && result.value ? { value: result.value, error: '', stale: true } : {};
 }
