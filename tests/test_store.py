@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from academic import artifact_for
 from bibtex import render
 from inbox import read_folder
+from replica import AccountStore
 from store import Store
 
 
@@ -278,6 +279,19 @@ class StorageTest(unittest.TestCase):
         self.assertEqual(merged["fields"]["support"], updated["fields"]["support"])
         self.assertIsNone(self.store.get(second["kind"], second["id"]))
         self.assertEqual(self.store.source_links(artifact_id), links)
+
+    def test_synced_artifact_urls_survive_source_import(self):
+        fixture = Path(__file__).resolve().parents[1] / "vendor" / "thia-gestalts" / "examples"
+        citations = json.loads((fixture / "v2" / "desktop.json").read_text())["citations"]
+        artifact = {**artifact_for(citations[0]["fields"]["title"]),
+                    "primaryUrl": "https://example.org/curves",
+                    "urls": {"archive": "https://web.archive.org/web/2026/https://example.org/curves"}}
+        self.store.close()
+        self.store = AccountStore(Path(self.directory.name))
+        self.store.save({}, [("artifact", artifact["id"], artifact, [])])
+        self.store.import_sources(self.store.preview_bibtex(render(citations)))
+        self.reopen()
+        self.assertEqual(self.store.get("artifact", artifact["id"]), artifact)
 
     def test_bibtex_macros_types_and_invalid_batch(self):
         text = r"""

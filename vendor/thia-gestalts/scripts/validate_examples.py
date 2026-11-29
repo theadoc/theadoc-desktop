@@ -13,10 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 RECORD_VERSIONS = {
     "annotation": "v1",
-    "artifact": "v1",
+    "artifact": "v2",
     "claim": "v1",
     "entity": "v1",
-    "fact": "v1",
+    "fact": "v2",
     "flashcard": "v1",
     "learning-event": "v2",
     "note": "v3",
@@ -27,6 +27,7 @@ RECORD_VERSIONS = {
 }
 REFERENCE_ARRAYS = {
     "claim": ("attributedTo", "supportingReferences"),
+    "fact": ("basedOn",),
     "flashcard": ("targets",),
     "learning-event": ("targets",),
     "note": ("related",),
@@ -127,6 +128,7 @@ def main():
         validate(record, "v1")
     records = original_records + read_json(EXAMPLES / "v2" / "records.json")
     records += read_json(EXAMPLES / "v3" / "records.json")
+    records += read_json(EXAMPLES / "v4" / "records.json")
     for record in records:
         validate(record)
     if {record["kind"] for record in records} != RECORD_VERSIONS.keys():

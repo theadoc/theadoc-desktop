@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thia.example/gestalts/fact/v2.json",
+  "title": "Fact",
+  "description": "Declarative knowledge a learner can practise. State it so it is true as worded. Attribute contested content through claims and point to them in basedOn.",
+  "$ref": "../common/v2.json#/$defs/recordIdentity",
+  "required": ["statement"],
+  "properties": {
+    "kind": { "const": "fact" },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "examples": ["The two nearest multiples of ten to 47 are 40 and 50."]
+    },
+    "basedOn": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Claims, artifacts or notes the statement rests on.",
+      "items": {
+        "$ref": "../common/v2.json#/$defs/recordReference",
+        "properties": { "kind": { "enum": ["claim", "artifact", "note"] } }
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -31,7 +31,7 @@ Mint a fresh UUIDv4 for each new annotation, question, entity, claim, flashcard 
 
 ## Scope
 
-Keep topics and artifacts lean enough that auto-collapse is useful. Bibliographic entries, citation keys, edition details and reconciliation belong to specialist apps. Multiple entries can refer to one artifact. Distinguish a topic used for navigation, a set used for counting, and evidence about a fact or skill. Exploring a visualization can be meaningful without earning a score.
+Keep topics and artifacts lean enough that auto-collapse is useful. Bibliographic entries, citation keys, edition details and reconciliation belong to specialist apps. An artifact can carry a `primaryUrl` and labeled alternative `urls`, such as an archived copy, so a link can outlive its first location. URLs locate the work and play no part in its identity. A consumer that rewrites an artifact keeps URL fields it did not set. When two copies of one artifact meet, keep the existing `primaryUrl` and take the union of `urls`. Multiple entries can refer to one artifact. Distinguish a topic used for navigation, a set used for counting, and evidence about a fact or skill. Exploring a visualization can be meaningful without earning a score.
 
 An event records UTC epoch milliseconds, its source app and app-local activity, and one or more typed targets. A topic target supplies context. Attempts target at least one fact or skill. A supplied score is a number from 0 to 1 for the whole attempt. Omit it for unscored interactions. Zero is an observed score. Apps own sets, aggregation and interpretation.
 
@@ -42,3 +42,9 @@ A note can refer to stored image bytes by attachment UUID and image media type. 
 An annotation points to one record and can include a human-readable locator such as a page number. A question can name sources that opened it or answered it. To record an activity occurrence as a source, reference its learning event. The event's `origin` identifies the activity within its app. Merely listing a question among an event's targets describes what the event addressed. The question's `openedBy` and `answeredBy` fields express the source's role.
 
 A claim can attribute its assertion to entities and cite supporting records. A flashcard has a front and back and can target facts. A task gives an instruction and a checkable outcome and can target skills. Apps own inbox workflow, review history and scheduler state, including FSRS parameters and due dates. [Additional examples](examples/v2/records.json)
+
+## Learning targets and content
+
+Records sit on two independent axes. Facts and skills are learning targets: what a learner should know or be able to do, and what attempts assess. Claims, entities and artifacts describe content: who asserts what, and where it can be read. The axes meet without merging. A fact rests on claims, artifacts or notes through `basedOn`. A claim cites supporting records.
+
+State a fact so it is true as worded. "Factors in a product can be reordered" is a fact that needs no claim. A contested assertion is a claim attributed to its proponents, and the practisable fact is about the claims, such as "Historians disagree whether …, with X arguing … and Y …". As a rule of thumb, content a learner can be graded on is a fact, and content that is honest only with a name attached is a claim. Treating every statement as a fact teaches that knowledge is a list of certainties. Treating every statement as a claim teaches that it is all opinion. Use each where it fits, and expect the mix to differ between mathematics and history. [Example records](examples/v4/records.json)
