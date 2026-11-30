@@ -163,6 +163,31 @@ class StorageTest(unittest.TestCase):
             self.store.save_list("list-books-to-read", "Books", [{"id": stray, "title": "Not a member"}])
         self.assertEqual(self.store.note(stray)["tags"], ["list-", "List-Caps", "list-bad--tag", "listing"])
 
+    def test_goal_start_progress_and_replace(self):
+        self.assertIsNone(self.store.goal())
+        first, a, b, second = (str(uuid4()) for _ in range(4))
+        self.store.start_goal(first, " Read 100 papers ", 100)
+        self.store.add_progress(a, first, "Attention is all you need", "2026-11-23T09:00:00+01:00")
+        goal = self.store.add_progress(b, first, "BERT", "2026-11-30T14:05:12+01:00")
+        self.assertEqual(goal["content"], "Read 100 papers")
+        self.assertEqual(goal["target"], 100)
+        self.assertEqual([entry["id"] for entry in goal["progress"]], [b, a])
+        self.assertEqual(self.store.note(b)["related"][0]["id"], first)
+
+        goal = self.store.start_goal(second, "Write a thesis chapter", 25)
+        self.assertEqual((goal["id"], goal["target"], goal["progress"]), (second, 25, []))
+        self.assertEqual(self.store.note(first)["tags"], ["goal-past"])
+
+        with self.assertRaises(ValueError):
+            self.store.start_goal(str(uuid4()), "  ", 10)
+        with self.assertRaises(ValueError):
+            self.store.start_goal(str(uuid4()), "x", 0)
+        with self.assertRaises(ValueError):
+            self.store.add_progress(str(uuid4()), second, "x", "yesterday")
+        with self.assertRaises(ValueError):
+            self.store.add_progress(str(uuid4()), first, "x", "2026-11-30T14:05:12+01:00")
+        self.assertEqual(self.store.goal()["id"], second)
+
     def test_zettelkasten_reports_inconsistent_placements(self):
         def place(id, relation="follows"):
             return {"kind": "note", "id": id, "relation": relation}

@@ -6,6 +6,7 @@ import { NotebookPen } from 'lucide-react';
 import { ToastProvider } from './dumb/Toasts';
 import { Notes } from './pages/notes/Notes';
 import { Lists } from './pages/lists/Lists';
+import { Goal } from './pages/goal/Goal';
 import { Practice } from './pages/practice/Practice';
 import { Inbox } from './pages/inbox/Inbox';
 import { Sources } from './pages/sources/Sources';
@@ -27,6 +28,7 @@ function Frame() {
         <nav className="flex flex-wrap gap-1" aria-label="Workspace">
           <NavLink to="/notes" className="nav-link">Notes</NavLink>
           <NavLink to="/lists" className="nav-link">Lists</NavLink>
+          <NavLink to="/goal" className="nav-link">Goal</NavLink>
           <NavLink to="/zettelkasten" className="nav-link">Zettelkasten</NavLink>
           <NavLink to="/sources" className="nav-link">Academic Sources</NavLink>
           <NavLink to="/inbox" className="nav-link">Plaintext inbox</NavLink>
@@ -45,6 +47,7 @@ const router = createHashRouter([{
     { index: true, element: <Navigate to="/notes" replace /> },
     { path: 'notes/:id?', element: <Notes /> },
     { path: 'lists', element: <Lists /> },
+    { path: 'goal', element: <Goal /> },
     { path: 'zettelkasten/:id?', element: <Zettelkasten /> },
     { path: 'inbox/:itemId?/:id?', element: <Inbox /> },
     { path: 'sources/:id?/:noteId?', element: <Sources /> },

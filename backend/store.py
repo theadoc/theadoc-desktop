@@ -19,7 +19,7 @@ MAX_IMPORT_BYTES = 16 * 1024 * 1024
 READS = {
     "listNotes": "list_notes", "linkTargets": "link_targets", "getNote": "note", "getImage": "image",
     "recentPractice": "recent_practice", "learningHistory": "learning_history", "zettelkasten": "zettelkasten",
-    "listInbox": "list_inbox", "getInboxItem": "inbox_item", "listLists": "lists",
+    "listInbox": "list_inbox", "getInboxItem": "inbox_item", "listLists": "lists", "getGoal": "goal",
     "sourceLibrary": "source_library", "previewBibtex": "preview_bibtex",
     "sourceLinks": "source_links", "sourceDetails": "source_details", "exportBibtex": "export_bibtex",
 }
@@ -30,6 +30,7 @@ WRITES = {
     "removeInbox": "remove_inbox", "restoreRecord": "restore_record",
     "importSources": "import_sources", "saveSource": "save_source", "deleteSource": "delete_source", "editSourceLinks": "edit_source_links",
     "reconcileSource": "reconcile_source", "addAnnotation": "add_annotation", "saveList": "save_list",
+    "startGoal": "start_goal", "addProgress": "add_progress",
 }
 
 PRACTICE = """
@@ -80,6 +81,17 @@ def list_tag(title):
     if not slug:
         raise ValueError("Give the list a title.")
     return "list-" + slug
+
+
+GOAL, PAST_GOAL, PROGRESS = "goal", "goal-past", "goal-progress"
+LOCAL_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2}|Z)$")
+
+
+def new_note_id(id):
+    key = UUID(id) if isinstance(id, str) else None
+    if key is None or key.version != 4 or str(key) != id:
+        raise ValueError("Invalid note ID.")
+    return id
 
 
 def media_type(data):
@@ -331,6 +343,60 @@ class Store:
                 if record != note:
                     self.put(record)
         return self.lists()
+
+    def tagged_notes(self, tag):
+        notes = (json.loads(row["body"]) for row in self.db.execute(
+            "SELECT body FROM records WHERE kind='note' ORDER BY rowid DESC"))
+        return [note for note in notes if tag in note.get("tags", [])]
+
+    def goal(self):
+        """The single active goal: the newest note tagged goal, with its goal-progress notes."""
+        goals = self.tagged_notes(GOAL)
+        if not goals:
+            return None
+        goal = goals[0]
+        try:
+            target = int(goal.get("extra", ""))
+        except ValueError:
+            target = 0
+        progress = [{"id": note["id"], "description": note.get("text", ""), "at": note.get("extra", "")}
+                    for note in self.tagged_notes(PROGRESS)
+                    if any(ref.get("kind") == "note" and ref.get("id") == goal["id"] for ref in note.get("related", []))]
+        progress.sort(key=lambda entry: entry["at"], reverse=True)
+        return {"id": goal["id"], "content": goal.get("text", ""), "target": target, "progress": progress}
+
+    def start_goal(self, id, content, target):
+        """Retires the active goal (goal -> goal-past) and starts a new one at zero progress."""
+        new_note_id(id)
+        if not isinstance(content, str) or not content.strip() or len(content) > 1_000_000:
+            raise ValueError("Describe the goal.")
+        if not isinstance(target, int) or isinstance(target, bool) or not 1 <= target <= 1_000_000:
+            raise ValueError("Set a target of at least 1.")
+        with self.transaction():
+            if self.get("note", id) is not None:
+                raise ValueError("This note already exists.")
+            for note in self.tagged_notes(GOAL):
+                note["tags"] = list(dict.fromkeys(PAST_GOAL if tag == GOAL else tag for tag in note["tags"]))
+                self.put(note)
+            self.put({"kind": "note", "id": id, "text": content.strip(), "extra": str(target), "tags": [GOAL]})
+        return self.goal()
+
+    def add_progress(self, id, goal_id, description, at):
+        """One note per unit of progress: text is the description, extra the local timestamp."""
+        new_note_id(id)
+        if not isinstance(description, str) or not description.strip() or len(description) > 10_000:
+            raise ValueError("Describe the progress.")
+        if not isinstance(at, str) or not LOCAL_TIME.match(at):
+            raise ValueError("Invalid progress time.")
+        with self.transaction():
+            goal = self.get("note", goal_id) if isinstance(goal_id, str) else None
+            if goal is None or GOAL not in goal.get("tags", []):
+                raise ValueError("This goal is no longer active.")
+            if self.get("note", id) is not None:
+                raise ValueError("This note already exists.")
+            self.put({"kind": "note", "id": id, "text": description.strip(), "extra": at, "tags": [PROGRESS],
+                      "related": [{"kind": "note", "id": goal_id}]})
+        return self.goal()
 
     def zettelkasten(self):
         rows = self.db.execute("SELECT body FROM records WHERE kind='note' ORDER BY id")
