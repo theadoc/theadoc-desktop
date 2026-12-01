@@ -34,12 +34,6 @@ async function main() {
     const call = (method, ...args) => client.call(method, args);
     client = start();
     assert.deepEqual(await call('listNotes'), []);
-    assert.deepEqual(await call('recentPractice'), []);
-    const records = JSON.parse(await fs.readFile(path.join(__dirname, 'fixtures', 'records.json'), 'utf8'));
-    await call('importPractice', JSON.stringify(records.filter(({ kind, type }) => kind === 'topic' || type === 'engagement')));
-    assert.deepEqual(await call('recentPractice'), []);
-    await call('importPractice', JSON.stringify(records));
-
     const noteId = randomUUID();
     const text = '# A packaged note\n\n**Persistent** Markdown.';
     await call('saveNote', noteId, { text, title: 'Packaged title' }, true);
@@ -50,13 +44,9 @@ async function main() {
     assert.deepEqual(await call('listNotes'), [{ id: noteId, title: 'Packaged title' }]);
     assert.equal((await call('getNote', noteId)).text, text);
     assert.equal(await call('getImage', image.id), `data:image/png;base64,${png}`);
-    const practice = await call('recentPractice');
-    assert.equal(practice.find((row) => row.kind === 'skill').label, 'Round to the nearest ten');
-    assert.ok((await call('learningHistory')).some((row) =>
-      row.type === 'engagement' && row.targets.some((target) => target.label === 'Bézier Curves')));
     await shutdown(client);
     client = undefined;
-    console.log('Packaged storage passed restart checks for notes, images, and learning events.');
+    console.log('Packaged storage passed restart checks for notes and images.');
   } finally {
     if (client && client.child.exitCode === null) await shutdown(client);
     await fs.rm(temp, { recursive: true, force: true });

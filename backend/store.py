@@ -14,48 +14,23 @@ from inbox import INBOX
 from outline import BRANCHES, EXCLUDE, FOLLOWS, ROOT, is_place, outline
 
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
-MAX_IMPORT_BYTES = 16 * 1024 * 1024
 
 READS = {
     "listNotes": "list_notes", "linkTargets": "link_targets", "getNote": "note", "getImage": "image",
-    "recentPractice": "recent_practice", "learningHistory": "learning_history", "zettelkasten": "zettelkasten",
+    "zettelkasten": "zettelkasten",
     "listInbox": "list_inbox", "getInboxItem": "inbox_item", "listLists": "lists", "getGoal": "goal",
     "sourceLibrary": "source_library", "previewBibtex": "preview_bibtex",
     "sourceLinks": "source_links", "sourceDetails": "source_details", "exportBibtex": "export_bibtex",
 }
 WRITES = {
     "saveNote": "edit_note", "deleteNote": "delete_note", "link": "link",
-    "attachImage": "attach_image", "detachImage": "detach_image", "importPractice": "import_practice",
+    "attachImage": "attach_image", "detachImage": "detach_image",
     "placeNote": "place_note", "importInbox": "import_inbox", "deferInbox": "defer_inbox",
     "removeInbox": "remove_inbox", "restoreRecord": "restore_record",
     "importSources": "import_sources", "saveSource": "save_source", "deleteSource": "delete_source", "editSourceLinks": "edit_source_links",
     "reconcileSource": "reconcile_source", "addAnnotation": "add_annotation", "saveList": "save_list",
     "startGoal": "start_goal", "addProgress": "add_progress",
 }
-
-PRACTICE = """
-WITH ranked AS (
-    SELECT e.id AS eventId, ref.value ->> '$.kind' AS kind,
-           ref.value ->> '$.id' AS id, e.body ->> '$.occurredAtMs' AS occurredAtMs,
-           ROW_NUMBER() OVER (
-               PARTITION BY ref.value ->> '$.kind', ref.value ->> '$.id'
-               ORDER BY e.body ->> '$.occurredAtMs' DESC, e.id DESC
-           ) AS rank
-    FROM records e, json_each(e.body, '$.targets') ref
-    WHERE e.kind = 'learning-event' AND e.body ->> '$.type' = 'attempt'
-      AND ref.type = 'object'
-      AND ref.value ->> '$.kind' IN ('fact', 'skill')
-)
-SELECT ranked.kind, ranked.id, eventId, occurredAtMs,
-       COALESCE(CASE ranked.kind WHEN 'fact' THEN t.body ->> '$.statement'
-                                 WHEN 'skill' THEN t.body ->> '$.name' END, ranked.id) AS label
-FROM ranked
-LEFT JOIN records t ON t.kind = ranked.kind AND t.id = ranked.id
-WHERE rank = 1
-ORDER BY occurredAtMs DESC, ranked.kind, ranked.id
-LIMIT 100
-"""
-
 
 def headline(note):
     raw_title = note.get("title")
@@ -131,9 +106,6 @@ class Store:
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, media_type TEXT NOT NULL,
                 digest TEXT NOT NULL, data BLOB NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS practice_time
-              ON records ((body ->> '$.occurredAtMs') DESC)
-              WHERE kind = 'learning-event' AND body ->> '$.type' = 'attempt';
         """)
 
     def close(self):
@@ -740,50 +712,3 @@ class Store:
         if row is None:
             raise ValueError("Image data is unavailable.")
         return f"data:{row['media_type']};base64,{base64.b64encode(row['data']).decode('ascii')}"
-
-    def import_practice(self, text):
-        if len(text.encode()) > MAX_IMPORT_BYTES:
-            raise ValueError("The records file must be no larger than 16 MiB.")
-        records = json.loads(text)
-        if not isinstance(records, list):
-            raise ValueError("Choose a JSON array of learner records.")
-        count = 0
-        with self.transaction():
-            for record in records:
-                kind, _ = identity(record)
-                if kind == "learning-event":
-                    timestamp = record.get("occurredAtMs")
-                    targets = record.get("targets")
-                    if (record.get("type") not in ("engagement", "attempt")
-                            or type(timestamp) is not int or abs(timestamp) > 2**53 - 1
-                            or not isinstance(targets, list) or not targets):
-                        raise ValueError("A learning event has an invalid type, timestamp, or targets.")
-                    for ref in targets:
-                        identity(ref)
-                elif kind in ("fact", "skill", "topic"):
-                    label = record.get("statement" if kind == "fact" else "name")
-                    if not isinstance(label, str) or not label.strip():
-                        raise ValueError(f"A {kind} is missing its display label.")
-                else:
-                    continue
-                self.put(record)
-                count += 1
-        return count
-
-    def recent_practice(self):
-        return [dict(row) for row in self.db.execute(PRACTICE)]
-
-
-    def learning_history(self):
-        rows = self.db.execute("""
-            SELECT body FROM records WHERE kind='learning-event'
-            ORDER BY body ->> '$.occurredAtMs' DESC, id DESC
-        """)
-        events = []
-        for row in rows:
-            event = json.loads(row["body"])
-            event["targets"] = [
-                {**ref, "label": self.label(ref) or ref["id"]} for ref in event["targets"]
-            ]
-            events.append(event)
-        return events

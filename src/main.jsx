@@ -7,7 +7,6 @@ import { ToastProvider } from './dumb/Toasts';
 import { Notes } from './pages/notes/Notes';
 import { Lists } from './pages/lists/Lists';
 import { Goal } from './pages/goal/Goal';
-import { Practice } from './pages/practice/Practice';
 import { Inbox } from './pages/inbox/Inbox';
 import { Sources } from './pages/sources/Sources';
 import { Zettelkasten } from './pages/zettelkasten/Zettelkasten';
@@ -32,7 +31,6 @@ function Frame() {
           <NavLink to="/zettelkasten" className="nav-link">Zettelkasten</NavLink>
           <NavLink to="/sources" className="nav-link">Academic Sources</NavLink>
           <NavLink to="/inbox" className="nav-link">Plaintext inbox</NavLink>
-          <NavLink to="/practice" className="nav-link">Recent practice</NavLink>
           <NavLink to="/account" className="nav-link">Account</NavLink>
         </nav>
       </header>
@@ -52,7 +50,6 @@ const router = createHashRouter([{
     { path: 'inbox/:itemId?/:id?', element: <Inbox /> },
     { path: 'sources/:id?/:noteId?', element: <Sources /> },
     { path: 'account', element: <Account /> },
-    { path: 'practice', element: <Practice /> },
     { path: '*', element: <Navigate to="/notes" replace /> },
   ],
 }]);

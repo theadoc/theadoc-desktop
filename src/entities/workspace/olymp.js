@@ -1,5 +1,5 @@
 // Session credentials stay in Chromium's IndexedDB. Account manifests, encrypted
-// chunks and the projection used by Notes and Recent practice all live in SQLite.
+// chunks and the projection used by Notes all live in SQLite.
 const runtime = '/olymp/';
 const sdk = await import(/* @vite-ignore */ runtime + 'client.js');
 const { remembered } = await import(/* @vite-ignore */ runtime + 'browser.js');
@@ -10,7 +10,7 @@ const scope = session && JSON.stringify([service, session.account.id]);
 const sql = (method, ...args) => window.gestalter.call('account', scope, method, args);
 const lock = work => navigator.locks.request('olymp:' + scope, work);
 const sourceKinds = new Set(['artifact', 'annotation', 'gestalter-academic-source']);
-const projectionKinds = new Set(['note', 'fact', 'skill', 'topic', 'learning-event', 'gestalter-inbox-text', ...sourceKinds]);
+const projectionKinds = new Set(['note', 'topic', 'gestalter-inbox-text', ...sourceKinds]);
 let localNames = new Map();
 let replica;
 
@@ -90,7 +90,7 @@ export async function logout() {
 }
 
 const noteWrites = new Set(['saveNote', 'deleteNote', 'link', 'attachImage', 'detachImage', 'placeNote']);
-const writes = new Set([...noteWrites, 'importPractice', 'importInbox', 'deferInbox', 'removeInbox', 'restoreRecord',
+const writes = new Set([...noteWrites, 'importInbox', 'deferInbox', 'removeInbox', 'restoreRecord',
   'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation', 'saveList',
   'startGoal', 'addProgress']);
 export async function call(method, args, observed) {

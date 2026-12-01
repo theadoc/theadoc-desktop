@@ -47,25 +47,6 @@ async function main() {
     page.on('pageerror', (error) => failures.push(error.message));
     await page.getByText('No notes yet.').waitFor();
     assert.equal(await page.evaluate(() => window.gestalter.serviceOrigin()), 'https://gestalter.koljasam.com');
-    await page.getByRole('link', { name: 'Recent practice' }).click();
-    await page.getByText('No practice recorded yet.').waitFor();
-    const fixture = await fs.readFile(path.join(__dirname, 'fixtures', 'records.json'));
-    const records = JSON.parse(fixture);
-    const importFile = page.locator('input[accept=".json,application/json"]');
-    await importFile.setInputFiles({
-      name: 'engagement.json', mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(records.filter(({ kind, type }) => kind === 'topic' || type === 'engagement'))),
-    });
-    await page.getByText('Learner records imported.').waitFor();
-    await page.getByText('No practice recorded yet.').waitFor();
-    await importFile.setInputFiles({ name: 'records.json', mimeType: 'application/json', buffer: fixture });
-    const skill = page.getByText('Round to the nearest ten', { exact: true });
-    await skill.waitFor();
-    assert.equal(await skill.locator('xpath=ancestor::li').locator('time').getAttribute('datetime'),
-      '2025-10-09T08:53:20.000Z');
-    assert.equal(await page.getByText('Bézier Curves', { exact: true }).isVisible(), false);
-
-    await page.getByRole('link', { name: 'Notes', exact: true }).click();
     await page.getByRole('link', { name: 'New note' }).click();
     const field = page.getByRole('textbox', { name: 'Note Markdown' });
     await field.fill('# Rounding notes\n\nA **Markdown** note.');
@@ -103,13 +84,10 @@ async function main() {
     await page.getByRole('link', { name: 'Rounding notes' }).waitFor();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByText('No matching notes.').waitFor();
-    await page.getByRole('link', { name: 'Recent practice' }).click();
-    await page.getByText('Round to the nearest ten', { exact: true }).waitFor();
-    await page.getByText('The two nearest multiples of ten to 47 are 40 and 50.', { exact: true }).waitFor();
     await close(app);
     app = undefined;
     assert.deepEqual(failures, []);
-    console.log('Extracted package passed note CRUD, image restart, and pinned practice checks.');
+    console.log('Extracted package passed note CRUD and image restart checks.');
   } finally {
     if (app) {
       const exited = app.waitForEvent('close').catch(() => {});

@@ -63,7 +63,7 @@ async function asset(request) {
 
 const methods = new Set([
   'listNotes', 'linkTargets', 'getNote', 'saveNote', 'deleteNote', 'link',
-  'attachImage', 'detachImage', 'getImage', 'account', 'serviceOrigin', 'importPractice', 'recentPractice', 'learningHistory',
+  'attachImage', 'detachImage', 'getImage', 'account', 'serviceOrigin',
   'zettelkasten', 'placeNote', 'pickInboxFolder', 'importInbox', 'listInbox', 'getInboxItem', 'deferInbox', 'removeInbox', 'restoreRecord',
   'previewBibtex', 'sourceLibrary', 'sourceLinks', 'sourceDetails', 'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation',
   'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList', 'getGoal', 'startGoal', 'addProgress',

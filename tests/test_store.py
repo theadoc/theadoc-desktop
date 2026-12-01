@@ -14,7 +14,6 @@ from replica import AccountStore
 from store import Store
 
 
-FIXTURE = Path(__file__).with_name("fixtures") / "records.json"
 IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="
 
 
@@ -29,47 +28,18 @@ class StorageTest(unittest.TestCase):
         self.store.close()
         self.store = Store(Path(self.directory.name))
 
-    def test_pinned_practice_survives_restart(self):
-        fixture_text = FIXTURE.read_text()
-        records = json.loads(fixture_text)
-        engagement = next(record for record in records if record.get("type") == "engagement")
-        attempt = next(record for record in records if record.get("type") == "attempt")
-        skill = next(record for record in records if record["kind"] == "skill")
-        neutral = {**engagement, "targets": [*engagement["targets"], {"kind": "skill", "id": skill["id"]}]}
-        self.store.import_practice(json.dumps([neutral, skill]))
+    def test_existing_database_keeps_notes_images_and_retired_rows(self):
+        key = str(uuid4())
+        self.store.edit_note(key, "Existing note", True)
+        image = self.store.attach_image(key, "image.png", IMAGE)["attachments"][0]
+        with self.store.transaction():
+            self.store.put({"kind": "learning-event", "id": "retired", "type": "attempt"})
+        before = self.store.db.execute("SELECT kind, id, body FROM records ORDER BY kind, id").fetchall()
         self.reopen()
-        self.assertEqual(self.store.recent_practice(), [])
-
-        self.store.import_practice(fixture_text)
-        self.store.import_practice(fixture_text)
-        self.reopen()
-        rows = self.store.recent_practice()
-        self.assertEqual({row["kind"] for row in rows}, {"fact", "skill"})
-        self.assertEqual(len(rows), 2)
-        row = next(row for row in rows if row["kind"] == "skill")
-        self.assertEqual(row["label"], "Round to the nearest ten")
-        self.assertEqual(row["occurredAtMs"], 1760000000000)
-        self.assertEqual(self.store.get("learning-event", attempt["id"])["score"], 0)
-        occurrences = {event["id"]: event for event in self.store.learning_history()}
-        self.assertEqual(len(occurrences), 2)
-        self.assertEqual(occurrences[attempt["id"]]["score"], 0)
-        self.assertTrue(any(ref["label"] == "Round to the nearest ten"
-                            for ref in occurrences[attempt["id"]]["targets"]))
-        self.assertNotIn("score", occurrences[engagement["id"]])
-
-        later = {**attempt, "id": str(uuid4()), "occurredAtMs": 1760000090000,
-                 "targets": [{"kind": "skill", "id": skill["id"]}, *engagement["targets"]]}
-        later.pop("score")
-        self.store.import_practice(json.dumps([later]))
-        self.reopen()
-        self.assertEqual([row["occurredAtMs"] for row in self.store.recent_practice()],
-                         [1760000090000, 1760000000000])
-        history = self.store.learning_history()
-        self.assertEqual(sum(event["type"] == "attempt" for event in history), 2)
-        self.assertTrue(any(
-            target["kind"] == "topic" and target["label"] == "Bézier Curves"
-            for event in history if event["id"] == later["id"] for target in event["targets"]
-        ))
+        after = self.store.db.execute("SELECT kind, id, body FROM records ORDER BY kind, id").fetchall()
+        self.assertEqual(list(map(tuple, before)), list(map(tuple, after)))
+        self.assertEqual(self.store.note(key)["text"], "Existing note")
+        self.assertEqual(self.store.image(image["id"]), f"data:image/png;base64,{IMAGE}")
 
     def test_note_headline_uses_explicit_title_or_main_without_rewriting_main(self):
         key = str(uuid4())
@@ -81,12 +51,6 @@ class StorageTest(unittest.TestCase):
         self.assertEqual(self.store.list_notes("nick")[0]["title"], "Explicit title")
         self.store.edit_note(key, {"title": ""})
         self.assertEqual(self.store.list_notes()[0]["title"], "First observation")
-
-    def test_failed_import_rolls_back(self):
-        rows = json.loads(FIXTURE.read_text())
-        with self.assertRaises(ValueError):
-            self.store.import_practice(json.dumps([*rows, {"kind": "skill", "id": "bad"}]))
-        self.assertEqual(self.store.recent_practice(), [])
 
     def test_note_patch_search_attachment_and_delete(self):
         first, second = str(uuid4()), str(uuid4())

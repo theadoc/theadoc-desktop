@@ -192,12 +192,6 @@ async function main() {
     await recovered.getByRole('region', { name: 'Claims' }).locator('article').getByText('The second edition revises this example.', { exact: true }).waitFor();
     await recovered.getByRole('slider', { name: 'Strength for Curve geometry' }).waitFor();
     assert.equal(await exportFile(recovered, path.join(temp, 'recovered.bib')), expected);
-    await recovered.getByRole('link', { name: 'Recent practice' }).click();
-    await recovered.getByRole('listitem').filter({ hasText: 'Round to the nearest tenth' }).first().waitFor();
-    await recovered.getByText('Practice history', { exact: true }).click();
-    await recovered.getByText(/example.thia.vizint \/ round-to-nearest-tenth/).waitFor();
-    await recovered.getByText('Engagements', { exact: true }).click();
-    await recovered.getByText('Bézier Curves', { exact: true }).waitFor();
     await closeDesktop();
     assert.deepEqual(failures, []);
     console.log('Two editions and one artifact survived independent editing, reconciliation input, linked notes, annotations and file export.');
