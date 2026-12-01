@@ -5,8 +5,12 @@
     "title": "A note about curves",
     "text": "Compare the curve at successive values of **t**.",
     "extra": "Revisit the endpoints.",
-    "aliases": ["Interpolation note"],
-    "tags": ["geometry"],
+    "aliases": [
+      "Interpolation note"
+    ],
+    "tags": [
+      "geometry"
+    ],
     "related": [
       {
         "kind": "note",

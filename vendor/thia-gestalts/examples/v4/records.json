@@ -8,42 +8,5 @@
       "current": "https://en.wikipedia.org/wiki/Mongol_Empire",
       "archive": "https://web.archive.org/web/2026/https://en.wikipedia.org/wiki/Mongol_Empire"
     }
-  },
-  {
-    "kind": "entity",
-    "id": "3f0c6a52-8a0e-4c41-9d0a-6b1f2f0c9e11",
-    "name": "Example historian"
-  },
-  {
-    "kind": "claim",
-    "id": "6a1e7d0b-2c4f-4b8e-9a53-0d7c1e2b4f60",
-    "statement": "The Mongol conquests killed tens of millions of people.",
-    "attributedTo": [
-      {
-        "kind": "entity",
-        "id": "3f0c6a52-8a0e-4c41-9d0a-6b1f2f0c9e11"
-      }
-    ],
-    "supportingReferences": [
-      {
-        "kind": "artifact",
-        "id": "name:77696b6970656469613a206d6f6e676f6c20656d70697265"
-      }
-    ]
-  },
-  {
-    "kind": "fact",
-    "id": "key:org.example.history:mongol-empire/death-toll-estimates",
-    "statement": "Estimates of deaths caused by the Mongol conquests vary widely between historians.",
-    "basedOn": [
-      {
-        "kind": "claim",
-        "id": "6a1e7d0b-2c4f-4b8e-9a53-0d7c1e2b4f60"
-      },
-      {
-        "kind": "artifact",
-        "id": "name:77696b6970656469613a206d6f6e676f6c20656d70697265"
-      }
-    ]
   }
 ]

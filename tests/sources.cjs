@@ -67,7 +67,7 @@ async function main() {
 
   try {
     const address = await server(serverPath, [], {
-      OLYMP_LISTEN: '127.0.0.1:0', OLYMP_DATA: path.join(temp, 'service'),
+      OLYMP_LISTEN: '127.0.0.1:0', OLYMP_SIGNUP: 'open', OLYMP_DATA: path.join(temp, 'service'),
     }, /listening on (.*)/);
     const origin = 'http://' + address;
     const vizintOrigin = await server(process.execPath, [path.join(vizint, 'scripts/serve.mjs')], {
@@ -145,13 +145,20 @@ async function main() {
     assert.match(expected, /year = \{2025\}/);
     assert.match(expected, /keywords = \{geometry\}/);
     assert.ok(expected.includes(`funding = {${specialist}}`));
-    const published = await author.waitForFunction(async () => {
+    const readState = () => author.evaluate(async () => {
       const { remembered } = await import('/olymp/browser.js');
       const session = await remembered.read();
       const scope = JSON.stringify([session.origin, session.account.id]);
-      const state = await window.gestalter.call('account', scope, 'state', []);
-      return !state.pending && state.revision > 0 && state.revision;
-    }).then(result => result.jsonValue());
+      return window.gestalter.call('account', scope, 'state', []);
+    });
+    let state = await readState();
+    const deadline = Date.now() + 20000;
+    while ((state.pending || !state.revision) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      state = await readState();
+    }
+    assert.ok(!state.pending && state.revision > 0);
+    const published = state.revision;
     await closeDesktop();
 
     browser = await chromium.launch({ headless: true });
@@ -159,23 +166,20 @@ async function main() {
     web.on('pageerror', error => failures.push(error.message));
     await web.goto(vizintOrigin + '/rounding/');
     await web.locator('#account-open').click();
-    assert.equal(await credentials(web, 'Sign in'), published);
-    const readRecords = () => web.evaluate(async () => (await import('/storage.mjs')).readRecords());
-    const old = await readRecords();
+    await credentials(web, 'Sign in');
+    await web.getByText('Fully synced at revision ' + published, { exact: true }).waitFor({ state: 'attached' });
     await web.frameLocator('iframe').locator('#options button').first().click();
     await web.getByText('Fully synced at revision ' + (published + 1), { exact: true }).waitFor({ state: 'attached' });
-    const updated = await readRecords();
-    assert.ok(updated.some(record => record.kind === 'learning-event' && record.type === 'attempt'));
-    for (const record of old) {
-      assert.deepEqual(updated.find(row => row.kind === record.kind && row.id === record.id), record);
-    }
+    const tags = await web.evaluate(async () => (await import('/storage.mjs')).readTags());
+    assert.ok(tags.some(record => record.source === 'rounding' && record.tag.toLowerCase() === 'rounding'));
 
     await web.goto(vizintOrigin + '/bezier/');
     await web.frameLocator('iframe').locator('#handles circle').first().press('ArrowRight');
     await web.getByText('Fully synced at revision ' + (published + 2), { exact: true }).waitFor({ state: 'attached' });
 
     const recovered = await startDesktop('recovered');
-    assert.equal(await credentials(recovered, 'Sign in'), published + 2);
+    await credentials(recovered, 'Sign in');
+    await recovered.getByText('Fully synced at revision ' + (published + 2), { exact: true }).waitFor();
     await recovered.getByRole('link', { name: 'Academic Sources' }).click();
     const restored = await sharedArtifact(recovered);
     for (const key of [firstKey, secondKey]) {
@@ -195,7 +199,7 @@ async function main() {
     await closeDesktop();
     assert.deepEqual(failures, []);
     console.log('Two editions and one artifact survived independent editing, reconciliation input, linked notes, annotations and file export.');
-    console.log('Vizint published a practice attempt while preserving both citations. A fresh desktop profile exported identical BibTeX.');
+    console.log('Vizint published tag signals while preserving both citations. A fresh desktop profile exported identical BibTeX.');
   } finally {
     if (app) {
       const closed = app.waitForEvent('close').catch(() => {});

@@ -1,7 +1,7 @@
 Name: gestalter-desktop
 Version: %{gestalter_version}
 Release: 1
-Summary: Local-first Markdown notes, academic sources and recent learner practice
+Summary: Local-first Markdown notes and academic sources
 License: LicenseRef-Not-Specified
 
 # Ship the upstream Electron and Python runtimes as built, with explicit
@@ -16,7 +16,7 @@ Requires: mesa-libgbm, nspr, nss, pango, systemd-libs
 
 %description
 Gestalter Desktop bundles Electron and Python for local-first Markdown notes,
-academic sources and recent learner practice.
+academic sources.
 
 %install
 mkdir -p "%{buildroot}"

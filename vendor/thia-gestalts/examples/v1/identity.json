@@ -35,10 +35,6 @@
       { "kind": "topic", "id": "name:69", "name": "I" }
     ],
     [
-      { "kind": "skill", "id": "key:org.example.geography:france/recognize-flag", "name": "Recognize the flag of France" },
-      { "kind": "skill", "id": "key:org.example.geography:france/locate", "name": "Locate France on a map" }
-    ],
-    [
       { "kind": "note", "id": "ecb005b9-a038-42ef-bb0f-385caaff9343", "text": "Try again tomorrow." },
       { "kind": "note", "id": "c714c416-a88b-4ff9-aca1-b01fe68ff9ac", "text": "Try again tomorrow." }
     ]

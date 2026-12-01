@@ -14,30 +14,12 @@
       "pattern": "^name:(?:[0-9a-f]{2})+(?![\\s\\S])",
       "examples": ["name:62657a696572"]
     },
-    "namespace": {
-      "type": "string",
-      "description": "Publisher or app namespace based on a reversed DNS name under its control.",
-      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?![\\s\\S])",
-      "maxLength": 253,
-      "examples": ["org.example.math"]
-    },
-    "learningTargetId": {
-      "description": "A UUIDv4 for a personal target or an immutable publisher key for a published target.",
-      "oneOf": [
-        { "$ref": "#/$defs/uuid" },
-        {
-          "type": "string",
-          "pattern": "^key:(?=[a-z0-9.-]{1,253}:)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*(?![\\s\\S])",
-          "examples": ["key:org.example.math:rounding/nearest-ten"]
-        }
-      ]
-    },
     "recordIdentity": {
       "type": "object",
       "description": "Compare the pair (kind, id) for record identity. Schema revisions are excluded.",
       "required": ["kind", "id"],
       "properties": {
-        "kind": { "enum": ["note", "topic", "artifact", "fact", "skill", "learning-event", "annotation", "question", "entity", "claim", "flashcard", "task"] },
+        "kind": { "enum": ["note", "topic", "artifact", "annotation"] },
         "id": { "type": "string" }
       },
       "oneOf": [
@@ -49,13 +31,7 @@
         },
         {
           "properties": {
-            "kind": { "enum": ["fact", "skill"] },
-            "id": { "$ref": "#/$defs/learningTargetId" }
-          }
-        },
-        {
-          "properties": {
-            "kind": { "enum": ["note", "learning-event", "annotation", "question", "entity", "claim", "flashcard", "task"] },
+            "kind": { "enum": ["note", "annotation"] },
             "id": { "$ref": "#/$defs/uuid" }
           }
         }
@@ -65,7 +41,7 @@
       "$ref": "#/$defs/recordIdentity",
       "description": "A typed reference resolved by the pair (kind, id) in the consumer's records.",
       "unevaluatedProperties": false,
-      "examples": [{ "kind": "skill", "id": "key:org.example.math:rounding/nearest-ten" }]
+      "examples": [{ "kind": "artifact", "id": "name:62657a696572" }]
     },
     "displayName": {
       "type": "string",

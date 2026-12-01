@@ -12,27 +12,14 @@ from referencing import Registry, Resource
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 RECORD_VERSIONS = {
-    "annotation": "v1",
+    "annotation": "v2",
     "artifact": "v2",
-    "claim": "v1",
-    "entity": "v1",
-    "fact": "v2",
-    "flashcard": "v1",
-    "learning-event": "v2",
-    "note": "v3",
-    "question": "v1",
-    "skill": "v1",
-    "task": "v1",
+    "note": "v4",
     "topic": "v1",
 }
+RECORD_COMMON = "v3"
 REFERENCE_ARRAYS = {
-    "claim": ("attributedTo", "supportingReferences"),
-    "fact": ("basedOn",),
-    "flashcard": ("targets",),
-    "learning-event": ("targets",),
     "note": ("related",),
-    "question": ("openedBy", "answeredBy"),
-    "task": ("targets",),
 }
 WHITE_SPACE = re.compile(
     "[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a"
@@ -86,26 +73,14 @@ def validate_desktop(records, resolve, validate_reference):
     ):
         raise ValueError("Expected an annotation attached to the shared artifact")
 
-    opening_events = [
-        resolve(reference)
-        for record in records
-        if record["kind"] == "question"
-        for reference in record.get("openedBy", [])
-        if reference["kind"] == "learning-event"
-    ]
-    if not any(event["origin"] == {
-        "app": "org.example.curves", "activity": "bezier-explorer"
-    } for event in opening_events):
-        raise ValueError("Expected the Bézier explorer activity to open a question")
-
-
 def main():
     if unicodedata.unidata_version != "16.0.0":
         raise SystemExit("Identity fixtures require Unicode 16.0.0 (such as CPython 3.14)")
 
     schemas = {
         (path.parent.name, path.stem): read_json(path)
-        for path in ROOT.glob("*/v[0-9]*.json")
+        for directory in (ROOT / "common", ROOT)
+        for path in directory.rglob("v[0-9]*.json")
     }
     for schema in schemas.values():
         Draft202012Validator.check_schema(schema)
@@ -126,18 +101,11 @@ def main():
     original_records = read_json(EXAMPLES / "v1" / "records.json")
     for record in original_records:
         validate(record, "v1")
-    records = original_records + read_json(EXAMPLES / "v2" / "records.json")
-    records += read_json(EXAMPLES / "v3" / "records.json")
-    records += read_json(EXAMPLES / "v4" / "records.json")
+    records = [record for path in sorted(EXAMPLES.glob("v*/records.json")) for record in read_json(path)]
     for record in records:
         validate(record)
     if {record["kind"] for record in records} != RECORD_VERSIONS.keys():
         raise ValueError("Expected an example record for each release kind")
-    events = [record for record in records if record["kind"] == "learning-event"]
-    if not any(event["type"] == "attempt" and event.get("score") == 0 for event in events):
-        raise ValueError("Expected an attempt with a measured zero score")
-    if not any(event["type"] == "engagement" and "score" not in event for event in events):
-        raise ValueError("Expected an unscored engagement")
     records_by_identity = {identity(record): record for record in records}
     if len(records_by_identity) != len(records):
         raise ValueError("Duplicate record identity in release fixtures")
@@ -152,8 +120,9 @@ def main():
         for reference in record_references(record):
             resolve(reference)
 
-    reference_validator = validators["common", "v2"].evolve(
-        schema={"$ref": "https://thia.example/gestalts/common/v2.json#/$defs/recordReference"}
+    common = RECORD_COMMON
+    reference_validator = validators["common", common].evolve(
+        schema={"$ref": f"https://thia.example/gestalts/common/{common}.json#/$defs/recordReference"}
     )
     validate_desktop(records, resolve, reference_validator.validate)
 
@@ -165,7 +134,7 @@ def main():
             if (identity(left) == identity(right)) != (relation == "equal"):
                 raise ValueError(f"Expected {relation} identities: {left}, {right}")
 
-    print("Validated all twelve kinds, local references, desktop cases and identity vectors.")
+    print("Validated notes, topics, artifacts, and annotations, local references, desktop cases and identity vectors.")
 
 
 if __name__ == "__main__":

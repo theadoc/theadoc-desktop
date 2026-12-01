@@ -92,6 +92,6 @@ Priority: optional
 Architecture: $deb_arch
 Maintainer: Gestalter contributors
 Depends: libc6 (>= 2.34), libasound2t64 | libasound2, libatomic1, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libcairo2, libcups2t64 | libcups2, libdbus-1-3, libdrm2, libexpat1, libgbm1, libglib2.0-0t64 | libglib2.0-0, libgtk-3-0t64 | libgtk-3-0, libnspr4, libnss3, libpango-1.0-0, libudev1, libx11-6, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxkbcommon0, libxrandr2
-Description: Local-first Markdown notes, academic sources and recent learner practice
+Description: Local-first Markdown notes and academic sources
 CONTROL
 dpkg-deb --root-owner-group -Z gzip -z3 --build "$stage" "$output/gestalter-desktop_${version}_${deb_arch}.deb"
