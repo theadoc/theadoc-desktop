@@ -74,7 +74,7 @@ if (session) {
 }
 export const status = () => replica?.syncStatus() ?? 'Local workspace';
 export async function login(name, password, signup) {
-  const unlocked = await sdk.signIn('', { name, password, signup, device: 'Gestalter desktop' });
+  const unlocked = await sdk.signIn('', { name, password, signup, device: 'theadoc-desktop' });
   await remembered.save({ ...unlocked, origin: service });
   location.reload();
 }

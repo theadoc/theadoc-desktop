@@ -1,4 +1,4 @@
-# Gestalter desktop
+# theadoc-desktop
 
 A local-first workspace for writing, connecting and revisiting notes, organizing a Luhmann-style Zettelkasten and working with academic sources. Use ordinary React routes and reusable components such as the note editor. A Python backend owns local persistence and desktop integrations. Ship a usable Linux application first and keep packaging, file selection and platform paths replaceable for macOS and Windows.
 

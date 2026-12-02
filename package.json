@@ -1,8 +1,8 @@
 {
-  "name": "gestalter-desktop",
+  "name": "theadoc-desktop",
   "version": "0.1.0",
   "private": true,
-  "productName": "Gestalter",
+  "productName": "theadoc-desktop",
   "main": "desktop/main.cjs",
   "scripts": {
     "build": "vite build && node scripts/olymp.mjs",

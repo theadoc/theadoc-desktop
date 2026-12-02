@@ -3,11 +3,11 @@ description = "Install project dependencies"
 run = "npm ci"
 
 [tasks.dev]
-description = "Build and launch Gestalter Desktop"
+description = "Build and launch theadoc-desktop"
 run = "OLYMP_ORIGIN=https://gestalter.koljasam.com npm start"
 
 [tasks.install]
-description = "Build and (re)install Gestalter Desktop on Fedora or Ubuntu"
+description = "Build and (re)install theadoc-desktop on Fedora or Ubuntu"
 tools = { node = "24", uv = "latest" }
 dir = "{{config_root}}"
 interactive = true

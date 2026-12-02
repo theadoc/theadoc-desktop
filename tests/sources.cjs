@@ -20,7 +20,7 @@ const input = `@book{${firstKey}, title={${artifactName}}, year={2020}, author={
 async function main() {
   const serverPath = process.env.OLYMP_TEST_SERVER;
   assert.ok(serverPath, 'Set OLYMP_TEST_SERVER to a built Olymp service.');
-  const vizint = path.resolve(process.env.VIZINT_ROOT ?? '../vizint');
+  const theadoc = path.resolve(process.env.THEADOC_ROOT ?? process.env.VIZINT_ROOT ?? '../theadoc');
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'gestalter-sources-'));
   const children = [];
   const failures = [];
@@ -70,7 +70,7 @@ async function main() {
       OLYMP_LISTEN: '127.0.0.1:0', OLYMP_SIGNUP: 'open', OLYMP_DATA: path.join(temp, 'service'),
     }, /listening on (.*)/);
     const origin = 'http://' + address;
-    const vizintOrigin = await server(process.execPath, [path.join(vizint, 'scripts/serve.mjs')], {
+    const theadocOrigin = await server(process.execPath, [path.join(theadoc, 'scripts/serve.mjs')], {
       OLYMP_ORIGIN: origin, PORT: '0',
     }, /(https?:\/\/[^\s]+)/);
 
@@ -164,7 +164,7 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage();
     web.on('pageerror', error => failures.push(error.message));
-    await web.goto(vizintOrigin + '/rounding/');
+    await web.goto(theadocOrigin + '/rounding/');
     await web.locator('#account-open').click();
     await credentials(web, 'Sign in');
     await web.getByText('Fully synced at revision ' + published, { exact: true }).waitFor({ state: 'attached' });
@@ -173,7 +173,7 @@ async function main() {
     const tags = await web.evaluate(async () => (await import('/storage.mjs')).readTags());
     assert.ok(tags.some(record => record.source === 'rounding' && record.tag.toLowerCase() === 'rounding'));
 
-    await web.goto(vizintOrigin + '/bezier/');
+    await web.goto(theadocOrigin + '/bezier/');
     await web.frameLocator('iframe').locator('#handles circle').first().press('ArrowRight');
     await web.getByText('Fully synced at revision ' + (published + 2), { exact: true }).waitFor({ state: 'attached' });
 
@@ -199,7 +199,7 @@ async function main() {
     await closeDesktop();
     assert.deepEqual(failures, []);
     console.log('Two editions and one artifact survived independent editing, reconciliation input, linked notes, annotations and file export.');
-    console.log('Vizint published tag signals while preserving both citations. A fresh desktop profile exported identical BibTeX.');
+    console.log('theadoc published tag signals while preserving both citations. A fresh desktop profile exported identical BibTeX.');
   } finally {
     if (app) {
       const closed = app.waitForEvent('close').catch(() => {});

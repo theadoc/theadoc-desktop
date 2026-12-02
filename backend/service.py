@@ -35,7 +35,7 @@ def main():
             except ValueError as error:
                 response = {"error": str(error)}
             except Exception:
-                print("Gestalter could not complete a storage request.", file=sys.stderr)
+                print("theadoc-desktop could not complete a storage request.", file=sys.stderr)
                 response = {"error": "Could not complete the storage request."}
             print(json.dumps({"id": request["id"], **response}), flush=True)
     finally:

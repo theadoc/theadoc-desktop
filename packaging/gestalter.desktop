@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Gestalter
+Name=theadoc-desktop
 Comment=Write notes and revisit practice
 Exec=gestalter
 Terminal=false

@@ -15,7 +15,7 @@ Requires: libX11, libxcb, libXcomposite, libXdamage, libXext, libXfixes, libXran
 Requires: mesa-libgbm, nspr, nss, pango, systemd-libs
 
 %description
-Gestalter Desktop bundles Electron and Python for local-first Markdown notes,
+theadoc-desktop bundles Electron and Python for local-first Markdown notes,
 academic sources.
 
 %install

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, protocol } = require('electron');
 const path = require('node:path');
+const { mkdirSync } = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { mkdtemp, readFile, rename, rm, writeFile } = require('node:fs/promises');
 const { StorageClient } = require('./client.cjs');
@@ -68,6 +69,11 @@ const methods = new Set([
   'previewBibtex', 'sourceLibrary', 'sourceLinks', 'sourceDetails', 'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation',
   'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList', 'getGoal', 'startGoal', 'addProgress',
 ]);
+
+// Keep the Electron profile created by earlier releases.
+const userData = path.join(app.getPath('appData'), 'Gestalter');
+mkdirSync(userData, { recursive: true });
+app.setPath('userData', userData);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -170,7 +176,7 @@ function launch() {
     await window.loadURL(entryUrl);
   }).catch((error) => {
     closeApproved = true;
-    dialog.showErrorBox('Gestalter could not start', error.message);
+    dialog.showErrorBox('theadoc-desktop could not start', error.message);
     app.quit();
   });
 }
