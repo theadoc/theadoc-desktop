@@ -46,7 +46,7 @@ async function main() {
     const failures = [];
     page.on('pageerror', (error) => failures.push(error.message));
     await page.getByText('No notes yet.').waitFor();
-    assert.equal(await page.evaluate(() => window.gestalter.serviceOrigin()), 'https://gestalter.koljasam.com');
+    assert.equal(await page.evaluate(() => window.gestalter.serviceOrigin()), 'https://olymp.theadoc.de');
     await page.getByRole('link', { name: 'New note' }).click();
     const field = page.getByRole('textbox', { name: 'Note Markdown' });
     await field.fill('# Rounding notes\n\nA **Markdown** note.');

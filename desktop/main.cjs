@@ -51,7 +51,9 @@ async function asset(request) {
     const file = await readFile(path.join(app.getAppPath(), 'dist', pathname.slice(1)));
     if (pathname === '/index.html') {
       const nonce = randomBytes(24).toString('base64');
-      return new Response(file.toString().replaceAll('GESTALTER_STYLE_NONCE', nonce), {
+      const page = file.toString().replaceAll('GESTALTER_STYLE_NONCE', nonce)
+        .replaceAll('GESTALTER_RELAY', service.origin.replace(/^http/, 'ws'));
+      return new Response(page, {
         headers: { 'Content-Type': 'text/html' },
       });
     }

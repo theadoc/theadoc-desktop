@@ -1,5 +1,6 @@
 // Session credentials stay in Chromium's IndexedDB. Account manifests, encrypted
-// chunks and the projection used by Notes all live in SQLite.
+// chunks and the projection used by Notes all live in SQLite. The renderer talks
+// to the Olymp relay directly over a WebSocket; HTTP goes through the app scheme.
 const runtime = '/olymp/';
 const sdk = await import(/* @vite-ignore */ runtime + 'client.js');
 const { remembered } = await import(/* @vite-ignore */ runtime + 'browser.js');
@@ -64,7 +65,7 @@ if (session) {
       return data && Uint8Array.fromBase64(data);
     },
     saveChunk: (id, bytes) => sql('saveChunk', id, bytes.toBase64()),
-  }, (_, path, options) => sdk.request('', path, options));
+  }, { socket: () => new WebSocket(service.replace(/^http/, 'ws') + '/v1/relay') });
   await lock(async () => {
     const previous = await sql('state');
     if (previous && !previous.academicProjection) await save(previous);
@@ -73,17 +74,23 @@ if (session) {
   addEventListener('pagehide', () => replica.close());
 }
 export const status = () => replica?.syncStatus() ?? 'Local workspace';
+// HTTP calls use the app's /v1 proxy, so they take the relative origin.
+const api = (path, method = 'GET') => sdk.request('', path, { session, method });
+export const devices = () => api('devices');
+export const revokeDevice = id => api('devices/' + encodeURIComponent(id), 'DELETE');
+export async function deleteAccount() {
+  await api('account', 'DELETE');
+  replica.close();
+  await remembered.clear(session);
+  location.reload();
+}
 export async function login(name, password, signup) {
   const unlocked = await sdk.signIn('', { name, password, signup, device: 'theadoc-desktop' });
   await remembered.save({ ...unlocked, origin: service });
   location.reload();
 }
 export async function logout() {
-  try {
-    await sdk.request('', 'logout', { session, method: 'POST' });
-  } catch (error) {
-    if (error.status !== 401) throw error;
-  }
+  await sdk.logout({ ...session, origin: '' });
   replica.close();
   await remembered.clear(session);
   location.reload();

@@ -41,8 +41,7 @@ async function main() {
     await page.getByLabel('Login name').fill(account);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: button, exact: true }).and(page.locator('button:not(#account-open)')).click();
-    const status = await page.getByText(/^Fully synced at revision /).textContent();
-    return Number(status.match(/\d+$/)[0]);
+    await page.getByText(/^(No other device online|In sync with \d+ devices?)$/).waitFor({ state: 'attached' });
   }
 
   async function closeDesktop() {
@@ -92,7 +91,7 @@ async function main() {
     }
 
     const author = await startDesktop('author');
-    assert.equal(await credentials(author, 'Create account'), 0);
+    await credentials(author, 'Create account');
     await author.getByRole('link', { name: 'Academic Sources' }).click();
     await author.getByText('Import BibTeX', { exact: true }).click();
     await author.getByLabel('Open .bib file').setInputFiles({
@@ -145,41 +144,29 @@ async function main() {
     assert.match(expected, /year = \{2025\}/);
     assert.match(expected, /keywords = \{geometry\}/);
     assert.ok(expected.includes(`funding = {${specialist}}`));
-    const readState = () => author.evaluate(async () => {
-      const { remembered } = await import('/olymp/browser.js');
-      const session = await remembered.read();
-      const scope = JSON.stringify([session.origin, session.account.id]);
-      return window.gestalter.call('account', scope, 'state', []);
-    });
-    let state = await readState();
-    const deadline = Date.now() + 20000;
-    while ((state.pending || !state.revision) && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 200));
-      state = await readState();
-    }
-    assert.ok(!state.pending && state.revision > 0);
-    const published = state.revision;
-    await closeDesktop();
-
+    // Olymp only relays: theadoc receives the desktop's records while both are online.
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage();
     web.on('pageerror', error => failures.push(error.message));
     await web.goto(theadocOrigin + '/rounding/');
+    await web.locator('[aria-controls="view-menu"]').click();
     await web.locator('#account-open').click();
     await credentials(web, 'Sign in');
-    await web.getByText('Fully synced at revision ' + published, { exact: true }).waitFor({ state: 'attached' });
+    await web.getByText('In sync with 1 device', { exact: true }).waitFor({ state: 'attached' });
+    await author.getByRole('link', { name: 'Account' }).click();
+    await author.getByText('In sync with 1 device', { exact: true }).waitFor();
     await web.frameLocator('iframe').locator('#options button').first().click();
-    await web.getByText('Fully synced at revision ' + (published + 1), { exact: true }).waitFor({ state: 'attached' });
-    const tags = await web.evaluate(async () => (await import('/storage.mjs')).readTags());
-    assert.ok(tags.some(record => record.source === 'rounding' && record.tag.toLowerCase() === 'rounding'));
-
+    await web.waitForFunction(async () => (await (await import('/storage.mjs')).readTags())
+      .some(record => record.source === 'rounding' && record.tag.toLowerCase() === 'rounding'));
     await web.goto(theadocOrigin + '/bezier/');
     await web.frameLocator('iframe').locator('#handles circle').first().press('ArrowRight');
-    await web.getByText('Fully synced at revision ' + (published + 2), { exact: true }).waitFor({ state: 'attached' });
+    await closeDesktop();
+    await web.getByText('No other device online', { exact: true }).waitFor({ state: 'attached' });
 
+    // A fresh desktop profile restores everything from the browser, the only device online.
     const recovered = await startDesktop('recovered');
     await credentials(recovered, 'Sign in');
-    await recovered.getByText('Fully synced at revision ' + (published + 2), { exact: true }).waitFor();
+    await recovered.getByText('In sync with 1 device', { exact: true }).waitFor();
     await recovered.getByRole('link', { name: 'Academic Sources' }).click();
     const restored = await sharedArtifact(recovered);
     for (const key of [firstKey, secondKey]) {
@@ -199,7 +186,7 @@ async function main() {
     await closeDesktop();
     assert.deepEqual(failures, []);
     console.log('Two editions and one artifact survived independent editing, reconciliation input, linked notes, annotations and file export.');
-    console.log('theadoc published tag signals while preserving both citations. A fresh desktop profile exported identical BibTeX.');
+    console.log('theadoc relayed tag signals while preserving both citations. A fresh desktop profile restored from theadoc exported identical BibTeX.');
   } finally {
     if (app) {
       const closed = app.waitForEvent('close').catch(() => {});

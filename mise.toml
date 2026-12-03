@@ -4,7 +4,7 @@ run = "npm ci"
 
 [tasks.dev]
 description = "Build and launch theadoc-desktop"
-run = "OLYMP_ORIGIN=https://gestalter.koljasam.com npm start"
+run = "OLYMP_ORIGIN=https://olymp.theadoc.de npm start"
 
 [tasks.install]
 description = "Build and (re)install theadoc-desktop on Fedora or Ubuntu"

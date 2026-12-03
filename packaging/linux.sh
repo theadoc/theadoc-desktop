@@ -63,7 +63,7 @@ cat > "$app/package.json" <<PACKAGE
   "productName": "theadoc-desktop",
   "version": "$version",
   "main": "desktop/main.cjs",
-  "olympOrigin": "https://gestalter.koljasam.com"
+  "olympOrigin": "https://olymp.theadoc.de"
 }
 PACKAGE
 

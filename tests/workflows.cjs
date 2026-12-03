@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { _electron } = require('playwright');
 
-const fullySynced = /^Fully synced at revision /;
+const connected = /^(No other device online|In sync with \d+ devices?)$/;
 
 async function main() {
   const serverPath = process.env.OLYMP_TEST_SERVER;
@@ -35,7 +35,7 @@ async function main() {
       const app = await _electron.launch({
         executablePath: launcher ?? require('electron'),
         args: [...(launcher ? [] : [path.resolve(__dirname, '..')]), '--ozone-platform=x11'],
-        chromiumSandbox: true,
+        chromiumSandbox: process.env.GESTALTER_TEST_SANDBOX !== '0',
         env: { ...process.env, OLYMP_ORIGIN: 'http://' + address,
           XDG_DATA_HOME: path.join(temp, profile, 'data'), XDG_CONFIG_HOME: path.join(temp, profile, 'config') },
         timeout: 15000,
@@ -58,7 +58,7 @@ async function main() {
       await page.getByLabel('Login name').fill('inbox-proof');
       await page.getByLabel('Password').fill('inbox acceptance password');
       await page.getByRole('button', { name: button, exact: true }).click();
-      await page.getByText(fullySynced).waitFor();
+      await page.getByText(connected).waitFor();
     };
 
     await fs.mkdir(path.join(source, 'nested'), { recursive: true });
@@ -96,6 +96,8 @@ async function main() {
     await openObservations(page);
 
     async function openObservations(view) {
+      await view.getByText('Café: observations for two notes.').or(view.getByText('Revisit this text later.'))
+        .first().waitFor();
       if (!await view.getByText('Café: observations for two notes.').isVisible()) {
         await view.getByRole('button', { name: 'Defer', exact: true }).click();
       }
@@ -145,16 +147,8 @@ async function main() {
     await placement.getByRole('button', { name: 'Exclude', exact: true }).click();
     await placement.getByRole('button', { name: 'Include again' }).click();
     await placement.getByLabel('Placement target').selectOption({ label: 'First observation' });
-    const synced = (view) => view.waitForFunction(async () => {
-      const { remembered } = await import('/olymp/browser.js');
-      const session = await remembered.read();
-      const scope = JSON.stringify([session.origin, session.account.id]);
-      const state = await window.gestalter.call('account', scope, 'state', []);
-      return state && !state.pending && state.revision > 0 ? state.revision : false;
-    }).then((result) => result.jsonValue());
     await placement.getByRole('button', { name: 'Branch from', exact: true }).click();
     await outline(page).getByRole('button', { name: 'Side thought', exact: true }).waitFor();
-    const revision = await synced(page);
     await close(author);
 
     async function verify(view, withImport) {
@@ -168,7 +162,12 @@ async function main() {
       if (withImport) {
         await openObservations(view);
         const links = view.getByRole('region', { name: 'Notes from this text' }).getByRole('link');
-        assert.deepEqual(await links.allTextContents(), ['First observation', 'Second observation']);
+        const expected = ['First observation', 'Second observation'];
+        // The region re-renders when the workspace revision changes; wait for it to settle.
+        for (let i = 0; JSON.stringify(await links.allTextContents()) !== JSON.stringify(expected); i++) {
+          if (i === 50) assert.deepEqual(await links.allTextContents(), expected);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
       } else {
         await view.getByText('Revisit this text later.').waitFor();
         await view.getByText('1 left', { exact: true }).waitFor();
@@ -176,24 +175,27 @@ async function main() {
     }
     const restarted = await start('author');
     await verify(restarted.page, true);
-    await close(restarted);
     console.log('Folder import, two notes from one text, and Zettelkasten placements survived restart.');
 
+    // Olymp only relays: the peer receives everything while the author is online too.
     const peer = await start('peer');
     await signIn(peer.page, 'Sign in');
-    assert.ok(await synced(peer.page) >= revision);
+    await peer.page.getByText('In sync with 1 device', { exact: true }).waitFor();
+    await peer.page.getByText('theadoc-desktop · online', { exact: true }).waitFor();
+    await peer.page.getByText('theadoc-desktop (this device)', { exact: true }).waitFor();
     await verify(peer.page, true);
     await peer.page.getByRole('button', { name: 'Delete', exact: true }).first().click();
     await peer.page.getByText('1 left', { exact: true }).waitFor();
-    assert.ok(await synced(peer.page) > revision);
+    await verify(restarted.page, false);
     await close(peer);
+    await close(restarted);
     const returned = await start('author');
     await verify(returned.page, false);
     await close(returned);
     for (const [name, bytes] of Object.entries(sources)) assert.deepEqual(await fs.readFile(path.join(source, name)), bytes);
     assert.equal(await fs.readlink(path.join(source, 'linked.txt')), '01-observations.txt');
     assert.deepEqual(failures, []);
-    console.log('A fresh Olymp profile received the inbox, note links, root, follower and branch. Its removal synced back.');
+    console.log('A fresh Olymp profile received the inbox, note links, root, follower and branch from the online author. Its removal synced back live.');
   } finally {
     for (const app of children) {
       const exited = app.waitForEvent('close').catch(() => {});
