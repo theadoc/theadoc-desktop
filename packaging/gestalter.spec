@@ -27,3 +27,5 @@ cp -a "%{gestalter_stage}/." "%{buildroot}/"
 /opt/gestalter
 /usr/bin/gestalter
 /usr/share/applications/gestalter.desktop
+/usr/share/icons/hicolor/scalable/apps/gestalter.svg
+/usr/share/icons/hicolor/256x256/apps/gestalter.png

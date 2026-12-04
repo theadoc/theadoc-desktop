@@ -47,7 +47,8 @@ output=$(cd "$output" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 stage="$work/stage"
-mkdir -p "$stage/opt/gestalter" "$stage/usr/bin" "$stage/usr/share/applications"
+icons="$stage/usr/share/icons/hicolor"
+mkdir -p "$stage/opt/gestalter" "$stage/usr/bin" "$stage/usr/share/applications" "$icons/scalable/apps" "$icons/256x256/apps"
 cp -a "$electron/." "$stage/opt/gestalter/"
 chmod 4755 "$stage/opt/gestalter/chrome-sandbox"
 
@@ -69,6 +70,8 @@ PACKAGE
 
 install -m 755 packaging/gestalter "$stage/usr/bin/gestalter"
 install -m 644 packaging/gestalter.desktop "$stage/usr/share/applications/gestalter.desktop"
+install -m 644 src/dumb/brand/icon-desktop.svg "$icons/scalable/apps/gestalter.svg"
+install -m 644 desktop/icon.png "$icons/256x256/apps/gestalter.png"
 
 if [ "$format" = rpm ]; then
     rpmbuild -bb \

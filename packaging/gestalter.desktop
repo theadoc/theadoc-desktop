@@ -3,5 +3,6 @@ Type=Application
 Name=theadoc-desktop
 Comment=Write notes and revisit practice
 Exec=gestalter
+Icon=gestalter
 Terminal=false
 Categories=Education;Office;

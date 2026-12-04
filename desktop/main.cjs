@@ -155,6 +155,7 @@ function launch() {
       minWidth: 540,
       minHeight: 440,
       autoHideMenuBar: true,
+      icon: path.join(__dirname, 'icon.png'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,

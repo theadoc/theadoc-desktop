@@ -1,0 +1,5 @@
+{
+  "source": "../theadoc-core/brand/out",
+  "baseCommit": "64fd9ec",
+  "files": ["src/dumb/brand/", "desktop/icon.png (icon-desktop-256.png)"]
+}

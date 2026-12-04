@@ -2,7 +2,7 @@ import { handleWindowClose } from './features/note-edit/editorFlush';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createHashRouter, Link, NavLink, Navigate, Outlet, RouterProvider } from 'react-router-dom';
-import { NotebookPen } from 'lucide-react';
+import { Brand } from './dumb/Brand';
 import { ToastProvider } from './dumb/Toasts';
 import { Notes } from './pages/notes/Notes';
 import { Lists } from './pages/lists/Lists';
@@ -23,7 +23,7 @@ function Frame() {
   return <ToastProvider>
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-base-100">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-2 md:px-6">
-        <Link to="/notes" className="flex items-center gap-2 text-lg font-semibold"><NotebookPen size={20} /> theadoc-desktop</Link>
+        <Link to="/notes" className="rounded-md text-primary" aria-label="theadoc"><Brand /></Link>
         <nav className="flex flex-wrap gap-1" aria-label="Workspace">
           <NavLink to="/notes" className="nav-link">Notes</NavLink>
           <NavLink to="/lists" className="nav-link">Lists</NavLink>

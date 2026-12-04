@@ -1,14 +1,17 @@
 @import "tailwindcss" source(none);
 @source "../";
 
+@source "../../index.html";
+/* The shared theadoc palette, vendored from theadoc-core/brand. */
+@import "./brand/colors.tailwind.css";
+
+/* The splash draws the wordmark's strokes on; without animation it is whole. */
 @theme {
-  --color-base-100: #ffffff;
-  --color-base-200: #f5f6f2;
-  --color-base-300: #e0e5de;
-  --color-base-content: #202923;
-  --color-primary: #2a5c47;
-  --color-primary-content: #ffffff;
-  --color-error: #a53131;
+  --animate-draw: draw-stroke .7s ease-out both;
+  @keyframes draw-stroke {
+    from { stroke-dasharray: 1 2; stroke-dashoffset: 1.2; }
+    to { stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+  }
 }
 
 @utility btn {
