@@ -51,6 +51,15 @@ async function save(state) {
         images.push({ ...ref, name: localNames.get(ref.id) ?? ref.id, data: bytes.toBase64() });
       }
     }
+    // An artifact's first file holds its thumbnail.
+    const thumbnail = value.kind === 'artifact' ? value.thumbnail : undefined;
+    if (thumbnail?.id && files[0]) {
+      const same = old?.value.thumbnail?.id === thumbnail.id && JSON.stringify(old.files[0]) === JSON.stringify(files[0]);
+      if (!same) {
+        const bytes = await replica.attachment(files[0]);
+        images.push({ ...thumbnail, name: thumbnail.id, data: bytes.toBase64() });
+      }
+    }
     rows.push([value.kind, value.id, value, images]);
   }
   await sql('save', { ...state, academicProjection: true }, rows);
@@ -101,7 +110,7 @@ const writes = new Set([...noteWrites, 'importInbox', 'deferInbox', 'removeInbox
   'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation', 'saveList',
   'startGoal', 'addProgress']);
 export async function call(method, args, observed) {
-  if (!session || method === 'pickInboxFolder' || method === 'saveBibtexFile')
+  if (!session || method === 'pickInboxFolder' || method === 'saveBibtexFile' || method === 'openUrl')
     return window.gestalter.call(method, ...args);
   if (!writes.has(method)) {
     if (method !== 'getNote') return sql(method, ...args);

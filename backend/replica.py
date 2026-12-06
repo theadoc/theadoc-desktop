@@ -85,6 +85,8 @@ class AccountStore(Store):
                 previous = self.get(kind, id)
                 if previous and kind == "note":
                     cleanup.update(r["id"] for r in previous.get("attachments", []))
+                if previous and kind == "artifact" and isinstance(previous.get("thumbnail"), dict):
+                    cleanup.add(previous["thumbnail"]["id"])
                 if value is None:
                     self.delete(kind, id)
                     continue

@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "artifact",
+    "id": "name:74686561646f633a2062c3a97a69657220637572766573",
+    "name": "theadoc: Bézier curves",
+    "primaryUrl": "https://theadoc.de/bezier/",
+    "thumbnail": { "id": "b65f727a-c36a-44c0-8024-69937e017dd9", "mediaType": "image/png" }
+  },
+  {
+    "kind": "note",
+    "id": "d32a1ac7-da24-4538-9f31-57b9635c1a9a",
+    "text": "Why does moving one control point bend the whole curve?",
+    "related": [
+      { "kind": "artifact", "id": "name:74686561646f633a2062c3a97a69657220637572766573", "relation": "noted in" }
+    ]
+  }
+]

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { OpenNote } from '../../features/note-edit/note-route';
+import { ArtifactPreview } from '../../features/note-edit/ArtifactPreview';
 import { call } from '../../entities/workspace/storage';
 import { useRead } from '../../entities/workspace/useRead';
 
@@ -19,7 +20,10 @@ export function WorkLinks({ artifactId, path, revision, changed, busy, run }) {
   if (!value.artifact) return <p>This artifact is unavailable.</p>;
   return (
     <section aria-label="Notes and annotations" className="space-y-4 rounded-xl border border-base-300 bg-base-100 p-4">
-      <h2 className="font-semibold">Notes and annotations for {value.artifact.name}</h2>
+      <div className="flex items-center gap-3">
+        <ArtifactPreview name={value.artifact.name} thumbnail={value.thumbnail} primaryUrl={value.primaryUrl} />
+        <h2 className="font-semibold">Notes and annotations for {value.artifact.name}</h2>
+      </div>
       <ul className="space-y-1">{value.notes.map(note => (
         <li key={note.id}><Link className="link" to={path + '/' + note.id}>{note.title}</Link></li>
       ))}</ul>

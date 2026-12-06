@@ -4,6 +4,7 @@ import { Link, useBlocker, useNavigate } from 'react-router-dom';
 import { ImagePlus, Save, Trash2, Unlink } from 'lucide-react';
 import { MarkdownEditor } from '../../dumb/MarkdownEditor';
 import { NoteCard } from './NoteCard';
+import { ArtifactPreview } from './ArtifactPreview';
 import { FilePicker, imagePayload } from '../../dumb/native-files';
 import { useToast } from '../../dumb/Toasts';
 import { useRead } from '../../entities/workspace/useRead';
@@ -231,6 +232,7 @@ export function NoteEditor({ id, initial, onChanged, notes, inboxId, artifactId,
           <ul className="space-y-1">
             {related.map((ref) => (
               <li key={JSON.stringify([ref.kind, ref.id])} className="flex items-center justify-between gap-2">
+                {ref.kind === 'artifact' && <ArtifactPreview name={ref.label ?? ref.id} thumbnail={ref.thumbnail} primaryUrl={ref.primaryUrl} />}
                 {ref.label && ['note', 'artifact'].includes(ref.kind)
                   ? <Link className="link" to={`/${ref.kind === 'note' ? 'notes' : 'sources'}/${encodeURIComponent(ref.id)}`}>{ref.label}</Link>
                   : <span className="break-all">{ref.label ?? `Unavailable · ${ref.id}`}</span>}

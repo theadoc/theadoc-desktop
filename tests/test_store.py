@@ -282,6 +282,31 @@ class StorageTest(unittest.TestCase):
         self.reopen()
         self.assertEqual(self.store.get("artifact", artifact["id"]), artifact)
 
+    def test_synced_artifact_thumbnail_shows_on_related_notes(self):
+        fixture = Path(__file__).resolve().parents[1] / "vendor" / "thia-gestalts" / "examples"
+        artifact, note = json.loads((fixture / "v5" / "records.json").read_text())
+        thumbnail = {**artifact["thumbnail"], "name": artifact["thumbnail"]["id"], "data": IMAGE}
+        self.store.close()
+        self.store = AccountStore(Path(self.directory.name))
+        self.store.save({}, [("artifact", artifact["id"], artifact, [thumbnail]),
+                             ("note", note["id"], note, [])])
+        [related] = self.store.note(note["id"])["related"]
+        self.assertEqual(related["label"], artifact["name"])
+        self.assertEqual(related["primaryUrl"], artifact["primaryUrl"])
+        self.assertEqual(related["thumbnail"], artifact["thumbnail"])
+        self.assertEqual(self.store.source_links(artifact["id"])["thumbnail"], artifact["thumbnail"])
+        self.assertTrue(self.store.image(artifact["thumbnail"]["id"]).startswith("data:image/png;base64,"))
+
+        # Deleting the note keeps the bytes; replacing the thumbnail drops the old ones.
+        self.store.save({}, [("note", note["id"], None, [])])
+        self.assertTrue(self.store.image(artifact["thumbnail"]["id"]))
+        replaced = {**artifact, "thumbnail": {"id": str(uuid4()), "mediaType": "image/png"}}
+        self.store.save({}, [("artifact", artifact["id"], replaced,
+                              [{**replaced["thumbnail"], "name": "new", "data": IMAGE}])])
+        with self.assertRaises(ValueError):
+            self.store.image(artifact["thumbnail"]["id"])
+        self.assertTrue(self.store.image(replaced["thumbnail"]["id"]))
+
     def test_bibtex_macros_types_and_invalid_batch(self):
         text = r"""
           % @ignore{comment}

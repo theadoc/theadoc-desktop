@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thia.example/gestalts/artifact/v3.json",
+  "title": "Artifact",
+  "description": "A named work or object. Multiple app-owned academic entries can each reference the same artifact. URLs locate the work and play no part in its identity.",
+  "$ref": "../common/v3.json#/$defs/recordIdentity",
+  "required": ["name"],
+  "properties": {
+    "kind": { "const": "artifact" },
+    "name": { "$ref": "../common/v3.json#/$defs/displayName", "examples": ["Curve Sketchbook"] },
+    "primaryUrl": {
+      "$ref": "#/$defs/url",
+      "description": "The preferred place to open the work."
+    },
+    "urls": {
+      "type": "object",
+      "description": "Further places to open the work, by label, so a link can outlive its primary location.",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/$defs/url" },
+      "examples": [{ "archive": "https://web.archive.org/web/2026/https://example.org/curves", "doi": "https://doi.org/10.1000/182" }]
+    },
+    "thumbnail": {
+      "$ref": "../common/v3.json#/$defs/imageReference",
+      "description": "A small image that represents the work. Its bytes live in app-owned attachment storage."
+    }
+  },
+  "$defs": {
+    "url": {
+      "type": "string",
+      "description": "An absolute HTTP or HTTPS URL.",
+      "pattern": "^https?://\\S+(?![\\s\\S])",
+      "examples": ["https://example.org/curves"]
+    }
+  },
+  "unevaluatedProperties": false
+}

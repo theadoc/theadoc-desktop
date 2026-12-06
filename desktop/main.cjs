@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
 const path = require('node:path');
 const { mkdirSync } = require('node:fs');
 const { randomBytes } = require('node:crypto');
@@ -69,7 +69,7 @@ const methods = new Set([
   'attachImage', 'detachImage', 'getImage', 'account', 'serviceOrigin',
   'zettelkasten', 'placeNote', 'pickInboxFolder', 'importInbox', 'listInbox', 'getInboxItem', 'deferInbox', 'removeInbox', 'restoreRecord',
   'previewBibtex', 'sourceLibrary', 'sourceLinks', 'sourceDetails', 'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation',
-  'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList', 'getGoal', 'startGoal', 'addProgress',
+  'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList', 'getGoal', 'startGoal', 'addProgress', 'openUrl',
 ]);
 
 // Keep the Electron profile created by earlier releases.
@@ -103,6 +103,12 @@ function launch() {
       if (method === 'pickInboxFolder') {
         const { canceled, filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] });
         return { result: canceled ? null : await storage.call('readInboxFolder', [filePaths[0]]) };
+      }
+      if (method === 'openUrl') {
+        const [url] = args;
+        if (typeof url !== 'string' || !/^https?:\/\/\S+$/.test(url)) throw Error('Expected a web address.');
+        await shell.openExternal(url);
+        return { result: true };
       }
       if (method === 'saveBibtexFile') {
         const [text] = args;

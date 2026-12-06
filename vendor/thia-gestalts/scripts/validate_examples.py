@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 RECORD_VERSIONS = {
     "annotation": "v2",
-    "artifact": "v2",
+    "artifact": "v3",
     "note": "v4",
     "topic": "v1",
 }

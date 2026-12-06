@@ -162,8 +162,22 @@ class Store:
         return {
             **record,
             "attachments": attachments,
-            "related": [{**ref, "label": self.label(ref)} for ref in record.get("related", [])],
+            "related": [{**ref, "label": self.label(ref), **self.artifact_links(ref)} for ref in record.get("related", [])],
         }
+
+    def artifact_links(self, ref):
+        """The URL and stored thumbnail of a related artifact, for display."""
+        if ref.get("kind") != "artifact":
+            return {}
+        artifact = self.get("artifact", ref["id"]) or {}
+        links = {}
+        if isinstance(artifact.get("primaryUrl"), str):
+            links["primaryUrl"] = artifact["primaryUrl"]
+        thumbnail = artifact.get("thumbnail")
+        if isinstance(thumbnail, dict) and self.db.execute(
+                "SELECT 1 FROM images WHERE id=?", (thumbnail.get("id"),)).fetchone():
+            links["thumbnail"] = thumbnail
+        return links
 
     def edit_note(self, id, text, create=False, inbox_id=None, artifact_id=None):
         patch = {"text": text} if isinstance(text, str) else text
@@ -524,6 +538,7 @@ class Store:
             "artifact": artifact,
             "notes": [{"id": row["id"], "title": headline(json.loads(row["body"]))} for row in notes],
             "annotations": [json.loads(row["body"]) for row in annotations],
+            **self.artifact_links({"kind": "artifact", "id": artifact_id}),
         }
 
     def check_source_keys(self, sources, existing=()):
@@ -694,6 +709,8 @@ class Store:
             DELETE FROM images WHERE id=? AND NOT EXISTS (
                 SELECT 1 FROM records, json_each(body, '$.attachments') ref
                 WHERE kind='note' AND ref.value ->> '$.id' = images.id
+            ) AND NOT EXISTS (
+                SELECT 1 FROM records WHERE kind='artifact' AND body ->> '$.thumbnail.id' = images.id
             )
         """, (image_id,))
 
