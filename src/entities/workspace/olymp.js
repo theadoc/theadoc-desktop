@@ -14,6 +14,11 @@ const sourceKinds = new Set(['artifact', 'annotation', 'gestalter-academic-sourc
 const projectionKinds = new Set(['note', 'topic', 'gestalter-inbox-text', ...sourceKinds]);
 let localNames = new Map();
 let replica;
+// Plain-file copy state; see the mirror section at the end.
+let mirror = { folder: null, status: 'Off', paused: 0, refused: [], conflicts: 0 };
+const mirrorListeners = new Set();
+let mirrorQueue = Promise.resolve();
+let mirrorTimer;
 
 function visible(group) {
   if (!group) return;
@@ -81,6 +86,11 @@ if (session) {
   });
   replica.start();
   addEventListener('pagehide', () => replica.close());
+  replica.addEventListener('change', () => scheduleMirror());
+  window.gestalter.onMirrorChange?.(() => scheduleMirror());
+  setInterval(() => scheduleMirror(), 60_000);
+  const folder = await sql('mirrorFolder');
+  if (folder) await watchMirror(folder);
 }
 export const status = () => replica?.syncStatus() ?? 'Local workspace';
 // HTTP calls use the app's /v1 proxy, so they take the relative origin.
@@ -161,6 +171,65 @@ export async function call(method, args, observed) {
         files: change.kind === 'note' || !change.value ? files : prior?.files, attachments };
     });
   });
+  scheduleMirror();
   if (noteKey && result) result.olympHeads = noteChangeIndex === undefined ? existingIds : [ids[noteChangeIndex]];
   return result;
 }
+
+// Plain-file copy: the whole base mirrored to a folder of JSON files and back
+// (theadoc-core doc/folder.md). Planning and file writes happen in Python; this
+// loop plans inside writeBatch, so the plan and the Olymp writes see one snapshot.
+
+function updateMirror(patch) {
+  mirror = { ...mirror, ...patch };
+  for (const listener of mirrorListeners) listener(mirror);
+}
+export const mirrorState = () => mirror;
+export function onMirror(listener) {
+  mirrorListeners.add(listener);
+  return () => mirrorListeners.delete(listener);
+}
+
+async function watchMirror(folder) {
+  updateMirror({ folder, status: folder ? 'Waiting' : 'Off', paused: 0, refused: [], conflicts: 0 });
+  await window.gestalter.call('watchMirror', folder);
+  scheduleMirror();
+}
+
+function scheduleMirror(mode = 'normal') {
+  if (!replica || !mirror.folder) return;
+  clearTimeout(mirrorTimer);
+  const run = () => { mirrorQueue = mirrorQueue.then(() => mirrorPass(mode)).catch(error =>
+    updateMirror({ status: 'Stopped: ' + error.message })); };
+  if (mode === 'normal') mirrorTimer = setTimeout(run, 1500);
+  else run();
+  return mirrorQueue;
+}
+
+async function mirrorPass(mode) {
+  if (!mirror.folder) return;
+  let plan;
+  const ids = await replica.writeBatch(async groups => {
+    plan = await sql('mirrorPlan', groups, mode);
+    return plan.paused ? [] : plan.olymp.map(({ key, value, deleted, observed, files }) =>
+      ({ key, value, deleted, observed, files: files ?? [] }));
+  });
+  const shown = { refused: plan.refused, conflicts: plan.conflicts };
+  if (plan.paused) {
+    updateMirror({ ...shown, paused: plan.paused, status: `Paused: ${plan.paused} records would be deleted` });
+    return;
+  }
+  const attachments = {};
+  for (const { path, files } of plan.attachments)
+    attachments[path] = await Promise.all(files.map(async file => (await replica.attachment(file)).toBase64()));
+  await sql('mirrorApply', ids, attachments);
+  updateMirror({ ...shown, paused: 0, status: 'In step · ' + new Date().toLocaleTimeString() });
+}
+
+export const pickMirrorFolder = () => window.gestalter.call('pickMirrorFolder');
+export async function setMirrorFolder(folder) {
+  await sql('setMirrorFolder', folder);
+  await watchMirror(folder);
+}
+// After a pause: 'apply' carries out the deletions, 'restore' puts the records back.
+export const resolveMirror = mode => scheduleMirror(mode);

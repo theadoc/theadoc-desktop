@@ -1,6 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
 const path = require('node:path');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, watch } = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { mkdtemp, readFile, rename, rm, writeFile } = require('node:fs/promises');
 const { StorageClient } = require('./client.cjs');
@@ -70,6 +70,7 @@ const methods = new Set([
   'zettelkasten', 'placeNote', 'pickInboxFolder', 'importInbox', 'listInbox', 'getInboxItem', 'deferInbox', 'removeInbox', 'restoreRecord',
   'previewBibtex', 'sourceLibrary', 'sourceLinks', 'sourceDetails', 'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation',
   'exportBibtex', 'saveBibtexFile', 'listLists', 'saveList', 'getGoal', 'startGoal', 'addProgress', 'openUrl',
+  'pickMirrorFolder', 'watchMirror',
 ]);
 
 // Keep the Electron profile created by earlier releases.
@@ -88,6 +89,7 @@ function launch() {
   let storage;
   let closeApproved = false;
   let closing = false;
+  let mirrorWatcher;
 
   function fromApp(event) {
     const frame = event.senderFrame;
@@ -103,6 +105,23 @@ function launch() {
       if (method === 'pickInboxFolder') {
         const { canceled, filePaths } = await dialog.showOpenDialog(window, { properties: ['openDirectory'] });
         return { result: canceled ? null : await storage.call('readInboxFolder', [filePaths[0]]) };
+      }
+      if (method === 'pickMirrorFolder') {
+        const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+          title: 'Plain-file copy', properties: ['openDirectory', 'createDirectory'],
+        });
+        return { result: canceled ? null : filePaths[0] };
+      }
+      if (method === 'watchMirror') {
+        // Tell the renderer when the mirror folder changes; it debounces and runs a pass.
+        const [folder] = args;
+        mirrorWatcher?.close();
+        mirrorWatcher = undefined;
+        if (typeof folder === 'string' && path.isAbsolute(folder)) {
+          mirrorWatcher = watch(folder, { recursive: true }, () => window?.webContents.send('mirror-change'));
+          mirrorWatcher.on('error', () => { mirrorWatcher?.close(); mirrorWatcher = undefined; });
+        }
+        return { result: Boolean(mirrorWatcher) };
       }
       if (method === 'openUrl') {
         const [url] = args;
@@ -149,7 +168,7 @@ function launch() {
     window.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => storage?.close());
+  app.on('will-quit', () => { mirrorWatcher?.close(); storage?.close(); });
 
   app.whenReady().then(async () => {
     storage = new StorageClient(pythonCommand(app));

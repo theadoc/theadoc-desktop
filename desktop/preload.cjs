@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('gestalter', {
     if (error) throw new Error(error);
     return result;
   },
+  onMirrorChange: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on('mirror-change', handler);
+    return () => ipcRenderer.removeListener('mirror-change', handler);
+  },
   onClose: (flush) => {
     const listener = async () => {
       let success = false;

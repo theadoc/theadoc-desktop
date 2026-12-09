@@ -5,6 +5,7 @@ import hashlib
 import json
 
 from academic import artifact_for
+import mirror
 from store import READS, WRITES, Store, identity
 
 
@@ -15,7 +16,9 @@ class AccountStore(Store):
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS manifest (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, data BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS mirror (id INTEGER PRIMARY KEY CHECK(id=1), folder TEXT, base TEXT NOT NULL);
         """)
+        self.mirror_pending = None
 
     def state(self):
         row = self.db.execute("SELECT state FROM manifest WHERE id=1").fetchone()
@@ -112,7 +115,53 @@ class AccountStore(Store):
                 self.delete_unused_image(ref)
             self.db.execute("INSERT OR REPLACE INTO manifest VALUES (1,?)", (json.dumps(state),))
 
+    def mirror_settings(self):
+        row = self.db.execute("SELECT folder, base FROM mirror WHERE id=1").fetchone()
+        return (row[0], json.loads(row[1])) if row else (None, {})
+
+    def mirror_folder(self):
+        return self.mirror_settings()[0]
+
+    def set_mirror_folder(self, folder):
+        """Choose the folder (or None to stop). A new folder starts with an empty base."""
+        if folder is not None and not (isinstance(folder, str) and folder.startswith("/")):
+            raise ValueError("Choose a folder.")
+        with self.transaction():
+            self.db.execute("INSERT OR REPLACE INTO mirror VALUES (1,?,?)", (folder, "{}"))
+        self.mirror_pending = None
+        return folder
+
+    def mirror_plan(self, groups, mode="normal"):
+        """Plan one pass against the replica's record groups. The renderer writes the
+        returned `olymp` changes, then calls mirror_apply with the new head ids."""
+        folder, base = self.mirror_settings()
+        if folder is None:
+            raise ValueError("No mirror folder is set.")
+        result = mirror.plan(groups, mirror.scan(folder), base, mode)
+        self.mirror_pending = None if result.get("paused") else result
+        return {key: result[key] for key in ("olymp", "attachments", "refused", "conflicts", "deletions")
+                } | {"paused": result.get("paused", 0)}
+
+    def mirror_apply(self, ids, attachments=None):
+        result, self.mirror_pending = self.mirror_pending, None
+        if result is None:
+            raise ValueError("No mirror pass is waiting.")
+        if len(ids) != len(result["olymp"]):
+            raise ValueError("The written changes don't match the plan.")
+        folder, base = self.mirror_settings()
+        decoded = {path: [base64.b64decode(data, validate=True) for data in files]
+                   for path, files in (attachments or {}).items()}
+        mirror.apply_files(folder, result, decoded)
+        base.update(result["base"])
+        for change, id in zip(result["olymp"], ids):
+            base[change["key"]] = {"ids": [id], "hash": change["hash"]}
+        with self.transaction():
+            self.db.execute("UPDATE mirror SET base=? WHERE id=1", (json.dumps(base),))
+        return {"written": len(result["files"]) + len(result["deletes"]), "pushed": len(ids),
+                "copies": len(result["copies"])}
+
     def call(self, method, args):
         api = {**READS, "prepare": "prepare", "state": "state", "chunk": "chunk",
-               "saveChunk": "save_chunk", "save": "save"}
+               "saveChunk": "save_chunk", "save": "save", "mirrorFolder": "mirror_folder",
+               "setMirrorFolder": "set_mirror_folder", "mirrorPlan": "mirror_plan", "mirrorApply": "mirror_apply"}
         return getattr(self, api[method])(*args)

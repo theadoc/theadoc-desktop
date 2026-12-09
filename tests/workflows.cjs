@@ -17,7 +17,7 @@ async function main() {
   const children = new Set();
   const failures = [];
   const server = spawn(serverPath, [], {
-    env: { ...process.env, OLYMP_LISTEN: '127.0.0.1:0', OLYMP_DATA: path.join(temp, 'service') },
+    env: { ...process.env, OLYMP_LISTEN: '127.0.0.1:0', OLYMP_SIGNUP: 'open', OLYMP_DATA: path.join(temp, 'service') },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const stopped = once(server, 'exit');

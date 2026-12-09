@@ -54,6 +54,47 @@ function SyncStatus() {
   return <p role="status" className="text-sm text-base-content/70">{status}</p>;
 }
 
+function Mirror({ client, setError }) {
+  const [state, setState] = useState(client.mirrorState());
+  useEffect(() => client.onMirror(setState), [client]);
+  async function run(work) {
+    setError('');
+    try {
+      await work();
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+  const choose = () => run(async () => {
+    const folder = await client.pickMirrorFolder();
+    if (folder) await client.setMirrorFolder(folder);
+  });
+  return <section className="flex flex-col gap-2">
+    <h2 className="font-semibold">Plain-file copy</h2>
+    <p className="text-sm break-all">{state.folder ?? 'Off'}</p>
+    {state.folder && <p role="status" className="text-sm text-base-content/70">{state.status}</p>}
+    {state.paused > 0 && <div className="flex gap-2">
+      <button type="button" className="btn btn-sm btn-error" onClick={() => run(() => client.resolveMirror('apply'))}>
+        Delete them</button>
+      <button type="button" className="btn btn-sm" onClick={() => run(() => client.resolveMirror('restore'))}>
+        Put them back</button>
+    </div>}
+    {state.conflicts > 0 && <p className="text-sm">{state.conflicts} conflicting versions were written beside their
+      records as <code>.sync-conflict-</code> files.</p>}
+    {state.refused.length > 0 && <details className="text-sm">
+      <summary>{state.refused.length} files not synced</summary>
+      <ul>{state.refused.map(item => <li key={item.path}><code>{item.path}</code>: {item.reason}</li>)}</ul>
+    </details>}
+    <div className="flex gap-2">
+      <button type="button" className="btn btn-sm" onClick={choose}>{state.folder ? 'Change folder' : 'Choose folder'}</button>
+      {state.folder && <button type="button" className="btn btn-sm btn-ghost"
+        onClick={() => run(() => client.setMirrorFolder(null))}>Turn off</button>}
+    </div>
+    <p className="text-xs text-base-content/70">Keeps every record of this account as JSON files in a folder, both ways,
+      while this app is open.</p>
+  </section>;
+}
+
 export function Account() {
   const [client, setClient] = useState();
   const [signup, setSignup] = useState(false);
@@ -80,6 +121,7 @@ export function Account() {
         {client?.session ? <>
           <p>{client.session.account.name}</p><SyncStatus />
           <Devices client={client} setError={setError} />
+          <Mirror client={client} setError={setError} />
           <button className="btn">Sign out</button>
           <button type="button" className="btn btn-ghost text-error" onClick={async () => {
             if (!confirm(`Delete the account ${client.session.account.name}? Every device is signed out. `
