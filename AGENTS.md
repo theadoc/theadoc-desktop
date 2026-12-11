@@ -19,3 +19,7 @@ A component may only import from a lower layer, never to siblings or parents. En
 `pages`: One folder per page (a page is something used by the router.ts file). If functionality is ONLY used on a given page, put it in the page folder (avoid having just a single giant page file, split it up!), do not create features or meta-features that are only used by one single page. Especially the main practice page will grow very complex, so give it a sane substructure.
 
 No other high-level folders are allowed. Do not use index.ts file reexporting components, simply export directly.
+
+## Shared formats
+
+- `vendor/thia-gestalts` holds theadoc-core's record schemas. Refresh it with `scripts/vendor-gestalts.sh [commit]` and never edit it by hand. Records written to Olymp must conform to it; the tests check this.

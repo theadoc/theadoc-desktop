@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thia.example/gestalts/card/v1.json",
+  "title": "Card",
+  "description": "A flashcard: a front to recall from and a back to check against. Mint an independent UUID at creation and never change it: review history refers to it. Reviews are progress events of the view `cards`, see core.md.",
+  "$ref": "../common/v4.json#/$defs/recordIdentity",
+  "required": ["front", "back"],
+  "properties": {
+    "kind": {
+      "const": "card"
+    },
+    "front": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Markdown shown as the prompt. Apps show Markdown they can't render as written."
+    },
+    "back": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Markdown shown as the answer."
+    },
+    "suspended": {
+      "type": "boolean",
+      "description": "Hidden from review; its history is kept."
+    },
+    "tags": {
+      "type": "array",
+      "description": "Free labels. A deck is a tag.",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "about": {
+      "type": "array",
+      "description": "Things the card practises, as learning-signal refs, so reviews can report on them and views can find cards about a thing.",
+      "maxItems": 32,
+      "items": {
+        "$ref": "../common/v4.json#/$defs/ref"
+      }
+    },
+    "related": {
+      "type": "array",
+      "description": "Records the card came from or belongs with, such as the artifact of the view that provided it.",
+      "items": {
+        "$ref": "../common/v4.json#/$defs/recordIdentity",
+        "properties": {
+          "relation": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "kind": "card",
+    "id": "5c1e8a0e-3f4b-4d2a-9b7c-2e6f8a9d0b13",
+    "front": "# xin chào\nVietnamese",
+    "back": "hello",
+    "tags": ["Vietnamese"],
+    "about": ["vie-word:xin chào"]
+  },
+  {
+    "kind": "card",
+    "id": "a7d2c4f1-8e3b-4c6a-b5d9-0f1e2a3b4c5d",
+    "front": "Which point of a cubic Bézier curve does the curve pass through?",
+    "back": "Only the first and the last; the two **control points** pull it.",
+    "suspended": true,
+    "about": ["topic:bezier curves"],
+    "related": [
+      { "kind": "artifact", "id": "name:74686561646f633a2062c3a97a69657220637572766573", "relation": "provided by" }
+    ]
+  }
+]

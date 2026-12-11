@@ -14,11 +14,13 @@ EXAMPLES = ROOT / "examples"
 RECORD_VERSIONS = {
     "annotation": "v2",
     "artifact": "v3",
+    "card": "v1",
     "note": "v4",
     "topic": "v1",
 }
-RECORD_COMMON = "v3"
+RECORD_COMMON = "v4"
 REFERENCE_ARRAYS = {
+    "card": ("related",),
     "note": ("related",),
 }
 WHITE_SPACE = re.compile(
@@ -79,7 +81,7 @@ def main():
 
     schemas = {
         (path.parent.name, path.stem): read_json(path)
-        for directory in (ROOT / "common", ROOT)
+        for directory in (ROOT / "common", ROOT / "gestalts")
         for path in directory.rglob("v[0-9]*.json")
     }
     for schema in schemas.values():
@@ -134,7 +136,7 @@ def main():
             if (identity(left) == identity(right)) != (relation == "equal"):
                 raise ValueError(f"Expected {relation} identities: {left}, {right}")
 
-    print("Validated notes, topics, artifacts, and annotations, local references, desktop cases and identity vectors.")
+    print("Validated notes, topics, artifacts, annotations and cards, local references, desktop cases and identity vectors.")
 
 
 if __name__ == "__main__":
