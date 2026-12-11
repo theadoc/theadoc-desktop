@@ -10,11 +10,15 @@ An edit with the same derived ID changes the display spelling. When a rename cha
 
 ## Notes and annotations
 
-Assign a lowercase hyphenated UUIDv4 to each new note or annotation. Preserve the ID when editing or copying the record. A note can carry a title, Main Markdown, Extra Markdown, aliases, tags, attachments, and links to related records. Image references point to bytes in app-owned attachment storage. When apps sync through Olymp, a note's files pair with its attachments in order, and an artifact's first file holds its thumbnail. An annotation points to a typed record and can carry a locator such as a page number.
+Assign a lowercase hyphenated UUIDv4 to each new note or annotation. Preserve the ID when editing or copying the record. A note can carry a title, Main Markdown, Extra Markdown, aliases, tags, attachments, and links to related records. Image references point to bytes in app-owned attachment storage. An annotation points to a typed record and can carry a locator such as a page number.
 
 ## Cards
 
-Assign a lowercase hyphenated UUIDv4 to each new card and never change it: learning events refer to it. A card has a Markdown `front` and `back`. Apps show Markdown they can't render as written. A card can be `suspended` (hidden from review, history kept), carry `tags` (a deck is a tag), name the things it practises in `about` as learning-signal refs such as `vie-word:xin chào`, and link `related` records, such as the artifact of the view that provided it. A card stores no schedule.
+Assign a lowercase hyphenated UUIDv4 to each new card and never change it: learning events refer to it. Each side of a card is Markdown (`front`, `back`), an image (`frontImage`, `backImage`), or both, the image shown above the text. Apps show Markdown they can't render as written, and show images, SVG included, as images, never inline as markup. A card can be `suspended` (hidden from review, history kept), carry `tags` (a deck is a tag), name the things it practises in `about` as learning-signal refs such as `vie-word:xin chào`, and link `related` records, such as the artifact of the view that provided it. A card stores no schedule.
+
+## Record files
+
+Image references (`{ "id", "mediaType" }`) point to bytes in app-owned attachment storage. When apps sync through Olymp, a record's files are the bytes of its image references, one file per reference, in this order: the record's top-level fields sorted by key (Unicode code points), skipping `data`; a field holding an image reference gives one, a field holding an array gives its image references in index order. Any other value gives none, and image references nested deeper are not files. So a note's files are its attachments, an artifact's its thumbnail, and a card's its `backImage`, then its `frontImage`. Apps find a record's image references by this rule alone, whatever its kind, and refuse a record whose files don't match them. See the [file fixtures](../examples/v8/files.json).
 
 ## Learning events
 

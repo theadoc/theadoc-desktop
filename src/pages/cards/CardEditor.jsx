@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { call } from '../../entities/workspace/storage';
+import { ImageMarker } from './CardText';
 
 const tagsOf = (text) => text.split(',').map((tag) => tag.trim()).filter(Boolean);
 
@@ -33,9 +34,11 @@ export function CardEditor({ card, deck, onSaved, onDeleted, onCancel }) {
 
   return <form onSubmit={save} className="flex max-w-2xl flex-col gap-3 p-4 text-sm" aria-label={card ? 'Edit card' : 'New card'}>
     <label className="flex flex-col gap-1"><span className="font-medium">Front</span>
-      <textarea className="textarea min-h-24 w-full" value={front} required autoFocus onChange={(event) => setFront(event.target.value)} /></label>
+      {card?.frontImage && <ImageMarker />}
+      <textarea className="textarea min-h-24 w-full" value={front} required={!card?.frontImage} autoFocus onChange={(event) => setFront(event.target.value)} /></label>
     <label className="flex flex-col gap-1"><span className="font-medium">Back</span>
-      <textarea className="textarea min-h-24 w-full" value={back} required onChange={(event) => setBack(event.target.value)} /></label>
+      {card?.backImage && <ImageMarker />}
+      <textarea className="textarea min-h-24 w-full" value={back} required={!card?.backImage} onChange={(event) => setBack(event.target.value)} /></label>
     <label className="flex flex-col gap-1"><span className="font-medium">Tags <span className="font-normal text-base-content/65">(comma-separated; a deck is a tag)</span></span>
       <input className="input input-sm w-full" value={tags} onChange={(event) => setTags(event.target.value)} /></label>
     <label className="flex items-center gap-2"><input type="checkbox" className="checkbox checkbox-sm" checked={suspended}

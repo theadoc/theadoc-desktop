@@ -1,0 +1,45 @@
+[
+  {
+    "kind": "card",
+    "id": "8d2f4b6a-1c3e-4a5f-9b7d-0e2c4a6f8b1d",
+    "frontImage": {
+      "id": "3a5c7e9b-2d4f-4b6a-8c0e-1f3a5c7e9b2d",
+      "mediaType": "image/svg+xml"
+    },
+    "back": "il piatto",
+    "about": [
+      "ita-word:piatto"
+    ]
+  },
+  {
+    "kind": "card",
+    "id": "f4a6c8e0-2b4d-4f6a-8c1e-3a5b7d9f1c2e",
+    "front": "Which bird is this?",
+    "frontImage": {
+      "id": "6b8d0f2a-4c6e-4a8b-9d1f-5a7c9e1b3d5f",
+      "mediaType": "image/png"
+    },
+    "backImage": {
+      "id": "9e1b3d5f-7a9c-4b1d-8f3a-2c4e6a8b0d1f",
+      "mediaType": "image/png"
+    }
+  },
+  {
+    "kind": "learningEvent",
+    "id": "5d7f9b1c-3e5a-4c7e-9a1b-7d9f1b3c5e7a",
+    "at": 1765440180000,
+    "about": [
+      {
+        "ref": "card:8d2f4b6a-1c3e-4a5f-9b7d-0e2c4a6f8b1d"
+      }
+    ],
+    "score": 2,
+    "source": "theadoc/sketchbook",
+    "data": {
+      "page": {
+        "id": "7c9e1a3b-5d7f-4e9a-8b2c-4d6f8a0c2e4b",
+        "mediaType": "image/jpeg"
+      }
+    }
+  }
+]

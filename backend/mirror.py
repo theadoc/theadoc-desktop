@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 
 from academic import artifact_for
+from record_files import image_references
 
 # Gestalt kinds whose records get a folder of their own (`<kind>s/<id>.json`).
 FOLDER_KINDS = ("note", "topic", "artifact", "annotation", "card", "learningEvent",
@@ -178,11 +179,8 @@ def check(key, value, current):
             except (ValueError, TypeError, AttributeError):
                 return "Its id must derive from its name."
         before = (current or {}).get("value") or {}
-        if kind == "note" and [r.get("id") if isinstance(r, dict) else r for r in value.get("attachments", [])] \
-                != [r.get("id") for r in before.get("attachments", [])]:
-            return "Images can't be attached or removed in the folder."
-        if kind == "artifact" and value.get("thumbnail") != before.get("thumbnail"):
-            return "Thumbnails can't be changed in the folder."
+        if image_references(value) != image_references(before):
+            return "Images can't be added, removed or changed in the folder."
         if kind == "learningEvent" and before and value != before:
             return "A learning event is written once and never changed."
     return None

@@ -9,6 +9,7 @@ import time
 from uuid import UUID, uuid4
 
 import academic
+from record_files import image_ids
 import bibtex
 from inbox import INBOX
 from outline import BRANCHES, EXCLUDE, FOLLOWS, ROOT, is_place, outline
@@ -93,10 +94,12 @@ def identity(record):
 
 
 # Cards and learning events, in theadoc-core's formats (vendor/thia-gestalts:
-# gestalts/card/v1.json and gestalts/learningEvent/v1.json; tests/test_cards.py
+# gestalts/card/v2.json and gestalts/learningEvent/v1.json; tests/test_cards.py
 # checks what the store writes against them). A card review is a learning
 # event about `card:<id>` with a score of -2, -1, 1 or 2 (again, hard, good, easy).
-CARD_KEYS = {"kind", "id", "front", "back", "suspended", "tags", "about", "related"}
+CARD_KEYS = {"kind", "id", "front", "frontImage", "back", "backImage", "suspended", "tags", "about", "related"}
+# A card side is Markdown, an image, or both. This app edits only the text and keeps images it was synced.
+CARD_SIDES = ("front", "back")
 SCORES = (-2, -1, 1, 2)
 EARLIEST_EVENT = 1735689600000  # 2025-01-01 UTC; earlier events come from an unset clock
 
@@ -727,14 +730,10 @@ class Store:
         return self.note(id)
 
     def delete_unused_image(self, image_id):
-        self.db.execute("""
-            DELETE FROM images WHERE id=? AND NOT EXISTS (
-                SELECT 1 FROM records, json_each(body, '$.attachments') ref
-                WHERE kind='note' AND ref.value ->> '$.id' = images.id
-            ) AND NOT EXISTS (
-                SELECT 1 FROM records WHERE kind='artifact' AND body ->> '$.thumbnail.id' = images.id
-            )
-        """, (image_id,))
+        """Drops the image's bytes once no record's files hold it (record_files.py)."""
+        candidates = self.db.execute("SELECT body FROM records WHERE instr(body, ?)", (image_id,))
+        if not any(image_id in image_ids(json.loads(row[0])) for row in candidates):
+            self.db.execute("DELETE FROM images WHERE id=?", (image_id,))
 
     def detach_image(self, id, image_id):
         with self.transaction():
@@ -762,8 +761,8 @@ class Store:
 
     def save_card(self, fields, id=None):
         """Creates a card, or edits the one with `id`, keeping the fields the editor doesn't show."""
-        if not isinstance(fields, dict) or not present(fields.get("front")) or not present(fields.get("back")):
-            raise ValueError("A card needs a front and a back.")
+        if not isinstance(fields, dict) or not all(fields.get(side) is None or isinstance(fields[side], str) for side in CARD_SIDES):
+            raise ValueError("Invalid card fields.")
         tags = fields.get("tags", [])
         if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
             raise ValueError("Invalid tags.")
@@ -774,7 +773,14 @@ class Store:
             card = {key: value for key, value in (existing or {}).items() if key in CARD_KEYS}
             card.pop("tags", None)
             card.pop("suspended", None)
-            card.update(kind="card", id=id or str(uuid4()), front=fields["front"], back=fields["back"])
+            card.update(kind="card", id=id or str(uuid4()))
+            for side in CARD_SIDES:
+                if present(fields.get(side)):
+                    card[side] = fields[side]
+                else:
+                    card.pop(side, None)
+                    if side + "Image" not in card:
+                        raise ValueError("A card needs a front and a back.")
             tags = list(dict.fromkeys(tag.strip() for tag in tags if present(tag)))
             if tags:
                 card["tags"] = tags

@@ -14,7 +14,7 @@ EXAMPLES = ROOT / "examples"
 RECORD_VERSIONS = {
     "annotation": "v2",
     "artifact": "v3",
-    "card": "v1",
+    "card": "v2",
     "learningEvent": "v1",
     "note": "v4",
     "topic": "v1",
@@ -52,6 +52,33 @@ def record_references(record):
         yield record["target"]
     for field in REFERENCE_ARRAYS.get(record["kind"], ()):
         yield from record.get(field, [])
+
+
+def image_references(record):
+    """A record's image references in Olymp file order (doc/core.md, Record files)."""
+    def is_image(value):
+        return isinstance(value, dict) and set(value) == {"id", "mediaType"}
+    for key in sorted(record):
+        value = record[key]
+        if key == "data":
+            continue
+        if is_image(value):
+            yield value
+        elif isinstance(value, list):
+            yield from (item for item in value if is_image(item))
+
+
+def validate_files(records_by_identity):
+    expected = read_json(EXAMPLES / "v8" / "files.json")
+    for case in expected:
+        record = records_by_identity[tuple(case["record"])]
+        found = [reference["id"] for reference in image_references(record)]
+        if found != case["files"]:
+            raise ValueError(f"Files of {case['record']}: expected {case['files']}, found {found}")
+    covered = {tuple(case["record"]) for case in expected}
+    for identity_, record in records_by_identity.items():
+        if identity_ not in covered and any(image_references(record)):
+            raise ValueError(f"Record with images lacks a file fixture: {identity_}")
 
 
 def validate_desktop(records, resolve, validate_reference):
@@ -128,6 +155,7 @@ def main():
         schema={"$ref": f"https://thia.example/gestalts/common/{common}.json#/$defs/recordReference"}
     )
     validate_desktop(records, resolve, reference_validator.validate)
+    validate_files(records_by_identity)
 
     vectors = read_json(EXAMPLES / "v1" / "identity.json")
     for relation, pairs in vectors.items():
@@ -137,7 +165,7 @@ def main():
             if (identity(left) == identity(right)) != (relation == "equal"):
                 raise ValueError(f"Expected {relation} identities: {left}, {right}")
 
-    print("Validated notes, topics, artifacts, annotations, cards and learning events, local references, desktop cases and identity vectors.")
+    print("Validated notes, topics, artifacts, annotations, cards and learning events, local references, desktop cases, record files and identity vectors.")
 
 
 if __name__ == "__main__":

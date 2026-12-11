@@ -21,7 +21,7 @@ def validator(kind, version):
     return Draft202012Validator(json.loads((CORE / "gestalts" / kind / f"{version}.json").read_text()), registry=REGISTRY)
 
 
-CARD = validator("card", "v1")
+CARD = validator("card", "v2")
 EVENT = validator("learningEvent", "v1")
 EXAMPLES = [record for path in sorted((CORE / "examples").glob("v*/records.json")) for record in json.loads(path.read_text())]
 AT = 1765440000000
@@ -39,7 +39,7 @@ class CardsTest(unittest.TestCase):
         self.addCleanup(self.store.close)
 
     def test_card_keys_are_the_schema_fields(self):
-        schema = json.loads((CORE / "gestalts" / "card" / "v1.json").read_text())
+        schema = json.loads((CORE / "gestalts" / "card" / "v2.json").read_text())
         self.assertEqual(CARD_KEYS, {"kind", "id", *schema["properties"]})
 
     def test_saved_cards_conform_and_edits_keep_what_the_editor_does_not_show(self):
@@ -49,13 +49,26 @@ class CardsTest(unittest.TestCase):
         for example in (record for record in EXAMPLES if record["kind"] == "card"):
             with self.store.transaction():
                 self.store.put(example)
-            edited = self.store.save_card({"front": example["front"] + " (edited)", "back": example["back"]}, example["id"])
+            edited = self.store.save_card({"front": example.get("front", "") + " (edited)", "back": example.get("back")}, example["id"])
             self.assertEqual(errors(CARD, edited), [])
-            self.assertEqual([edited.get(key) for key in ("id", "about", "related")],
-                             [example.get(key) for key in ("id", "about", "related")])
+            self.assertEqual([edited.get(key) for key in ("id", "about", "related", "frontImage", "backImage")],
+                             [example.get(key) for key in ("id", "about", "related", "frontImage", "backImage")])
             self.assertNotIn("suspended", edited)
         with self.assertRaises(ValueError):
             self.store.save_card({"front": " ", "back": "x"})
+
+    def test_a_side_without_text_needs_an_image(self):
+        image_only = next(record for record in EXAMPLES if record["kind"] == "card" and "front" not in record)
+        with self.store.transaction():
+            self.store.put(image_only)
+        kept = self.store.save_card({"front": "", "back": "il piatto"}, image_only["id"])
+        self.assertNotIn("front", kept)
+        self.assertEqual(kept["frontImage"], image_only["frontImage"])
+        self.assertEqual(errors(CARD, kept), [])
+        with self.assertRaises(ValueError):
+            self.store.save_card({"front": "x", "back": ""}, image_only["id"])
+        with self.assertRaises(ValueError):
+            self.store.save_card({"front": "x"})
 
     def test_reviews_are_conforming_learning_events_about_the_card(self):
         card = self.store.save_card({"front": "a", "back": "b"})
@@ -76,7 +89,8 @@ class CardsTest(unittest.TestCase):
         listed = self.store.cards()
         self.assertEqual([c["id"] for c in listed["cards"]], [card["id"]])
         self.assertEqual(sorted(e["about"][0]["ref"] for e in listed["events"]),
-                         sorted(["card:" + card["id"], "card:5c1e8a0e-3f4b-4d2a-9b7c-2e6f8a9d0b13"]))
+                         sorted(["card:" + card["id"], *(ref["ref"] for record in EXAMPLES if record["kind"] == "learningEvent"
+                                                         for ref in record["about"] if ref["ref"].startswith("card:"))]))
 
     def test_deleting_a_card_keeps_its_events(self):
         card = self.store.save_card({"front": "a", "back": "b"})

@@ -10,6 +10,7 @@
     "package:linux": "npm run build && sh packaging/linux.sh",
     "test": "python3 -m unittest discover -s tests",
     "test:mirror": "node tests/mirror.cjs",
+    "test:files": "node --no-warnings tests/record-files.mjs",
     "test:package": "node tests/package.cjs",
     "test:package:storage": "node tests/package-storage.cjs",
     "lint": "node scripts/lint-layers.mjs"

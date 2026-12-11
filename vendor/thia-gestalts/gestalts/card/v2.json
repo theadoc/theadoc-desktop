@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thia.example/gestalts/card/v2.json",
+  "title": "Card",
+  "description": "A flashcard: a front to recall from and a back to check against. Each side is Markdown, an image, or both. Mint an independent UUID at creation and never change it: learning events refer to it as `card:<id>`. See core.md.",
+  "$ref": "../common/v5.json#/$defs/recordIdentity",
+  "properties": {
+    "kind": {
+      "const": "card"
+    },
+    "front": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Markdown shown as the prompt. Apps show Markdown they can't render as written."
+    },
+    "frontImage": {
+      "$ref": "../common/v5.json#/$defs/imageReference",
+      "description": "An image shown as the prompt, above the front Markdown if both are set. Its bytes live in app-owned attachment storage. Apps show images, SVG included, as images, never inline as markup."
+    },
+    "back": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Markdown shown as the answer."
+    },
+    "backImage": {
+      "$ref": "../common/v5.json#/$defs/imageReference",
+      "description": "An image shown as the answer, above the back Markdown if both are set. Its bytes live in app-owned attachment storage. Apps show images, SVG included, as images, never inline as markup."
+    },
+    "suspended": {
+      "type": "boolean",
+      "description": "Hidden from review; its history is kept."
+    },
+    "tags": {
+      "type": "array",
+      "description": "Free labels. A deck is a tag.",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "about": {
+      "type": "array",
+      "description": "Things the card practises, as learning-signal refs, so reviews can report on them and views can find cards about a thing.",
+      "maxItems": 32,
+      "items": {
+        "$ref": "../common/v5.json#/$defs/ref"
+      }
+    },
+    "related": {
+      "type": "array",
+      "description": "Records the card came from or belongs with, such as the artifact of the view that provided it.",
+      "items": {
+        "$ref": "../common/v5.json#/$defs/recordIdentity",
+        "properties": {
+          "relation": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "unevaluatedProperties": false,
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "required": [
+            "front"
+          ]
+        },
+        {
+          "required": [
+            "frontImage"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "back"
+          ]
+        },
+        {
+          "required": [
+            "backImage"
+          ]
+        }
+      ]
+    }
+  ]
+}

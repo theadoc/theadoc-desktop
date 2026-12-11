@@ -1,6 +1,8 @@
 // Session credentials stay in Chromium's IndexedDB. Account manifests, encrypted
 // chunks and the projection used by Notes all live in SQLite. The renderer talks
 // to the Olymp relay directly over a WebSocket; HTTP goes through the app scheme.
+import { imageReferences } from './recordFiles';
+
 const runtime = '/olymp/';
 const sdk = await import(/* @vite-ignore */ runtime + 'client.js');
 const { remembered } = await import(/* @vite-ignore */ runtime + 'browser.js');
@@ -48,25 +50,19 @@ async function save(state) {
       continue;
     }
     const { value, files } = next;
-    const images = [];
-    if (value.kind === 'note') {
-      const refs = value.attachments ?? [];
-      if (refs.length !== files.length) throw Error('Note image references do not match its files.');
-      for (const [i, ref] of refs.entries()) {
-        const prior = old?.value.attachments?.findIndex(r => r.id === ref.id) ?? -1;
-        if (prior !== -1 && JSON.stringify(old.files[prior]) === JSON.stringify(files[i])) continue;
-        const bytes = await replica.attachment(files[i]);
-        images.push({ ...ref, name: localNames.get(ref.id) ?? ref.id, data: bytes.toBase64() });
-      }
+    // A record's files are its image references, by one rule for every kind.
+    const refs = imageReferences(value);
+    if (refs.length !== files.length) {
+      console.warn(`Refused ${value.kind} ${value.id}: its image references do not match its files.`);
+      continue;
     }
-    // An artifact's first file holds its thumbnail.
-    const thumbnail = value.kind === 'artifact' ? value.thumbnail : undefined;
-    if (thumbnail?.id && files[0]) {
-      const same = old?.value.thumbnail?.id === thumbnail.id && JSON.stringify(old.files[0]) === JSON.stringify(files[0]);
-      if (!same) {
-        const bytes = await replica.attachment(files[0]);
-        images.push({ ...thumbnail, name: thumbnail.id, data: bytes.toBase64() });
-      }
+    const oldRefs = imageReferences(old?.value);
+    const images = [];
+    for (const [i, ref] of refs.entries()) {
+      const prior = oldRefs.findIndex(r => r.id === ref.id);
+      if (prior !== -1 && JSON.stringify(old.files[prior]) === JSON.stringify(files[i])) continue;
+      const bytes = await replica.attachment(files[i]);
+      images.push({ ...ref, name: localNames.get(ref.id) ?? ref.id, data: bytes.toBase64() });
     }
     rows.push([value.kind, value.id, value, images]);
   }
@@ -157,21 +153,24 @@ export async function call(method, args, observed) {
       const group = byKey.get(key);
       if (group?.versions.length > 1) throw Error('This record has conflicting versions.');
       const prior = visible(group);
+      // Olymp keeps `files` and appends `attachments`, so images before the first
+      // upload keep their files and the rest are uploaded (replica.py sends them).
       const files = [];
       const attachments = [];
-      const refs = change.kind === 'note' ? change.value?.attachments ?? [] : [];
-      for (const ref of refs) {
+      const priorRefs = imageReferences(prior?.value);
+      for (const ref of imageReferences(change.value)) {
         const image = change.images[ref.id];
+        if (attachments.length && !image) throw Error(`The bytes of image ${ref.id} were not sent.`);
         if (image) {
           localNames.set(ref.id, image.name);
           attachments.push(Uint8Array.fromBase64(image.data));
         } else {
-          const index = prior.value.attachments.findIndex(r => r.id === ref.id);
+          const index = priorRefs.findIndex(r => r.id === ref.id);
+          if (index === -1 || !prior.files[index]) throw Error(`The bytes of image ${ref.id} are missing.`);
           files.push(prior.files[index]);
         }
       }
-      return { key, value: change.value, deleted: change.value === null,
-        files: change.kind === 'note' || !change.value ? files : prior?.files, attachments };
+      return { key, value: change.value, deleted: change.value === null, files, attachments };
     });
   });
   scheduleMirror();

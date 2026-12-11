@@ -1,0 +1,46 @@
+[
+  {
+    "record": [
+      "note",
+      "e39a9377-d250-4fbc-b0c0-e67ad07f7420"
+    ],
+    "files": [
+      "d7b2e229-5e14-463f-a92a-4c6607d88157"
+    ]
+  },
+  {
+    "record": [
+      "artifact",
+      "name:74686561646f633a2062c3a97a69657220637572766573"
+    ],
+    "files": [
+      "b65f727a-c36a-44c0-8024-69937e017dd9"
+    ]
+  },
+  {
+    "record": [
+      "card",
+      "8d2f4b6a-1c3e-4a5f-9b7d-0e2c4a6f8b1d"
+    ],
+    "files": [
+      "3a5c7e9b-2d4f-4b6a-8c0e-1f3a5c7e9b2d"
+    ]
+  },
+  {
+    "record": [
+      "card",
+      "f4a6c8e0-2b4d-4f6a-8c1e-3a5b7d9f1c2e"
+    ],
+    "files": [
+      "9e1b3d5f-7a9c-4b1d-8f3a-2c4e6a8b0d1f",
+      "6b8d0f2a-4c6e-4a8b-9d1f-5a7c9e1b3d5f"
+    ]
+  },
+  {
+    "record": [
+      "learningEvent",
+      "5d7f9b1c-3e5a-4c7e-9a1b-7d9f1b3c5e7a"
+    ],
+    "files": []
+  }
+]

@@ -6,6 +6,7 @@ import json
 
 from academic import artifact_for
 import mirror
+from record_files import image_ids, image_references
 from store import READS, WRITES, Store, identity
 
 
@@ -68,11 +69,17 @@ class AccountStore(Store):
                 if old == value:
                     continue
                 images = {}
-                if kind == "note" and value:
-                    previous = {r["id"] for r in (old or {}).get("attachments", [])}
-                    for ref in value.get("attachments", []):
-                        if ref["id"] not in previous:
+                if value:
+                    # Olymp keeps existing files first and appends uploads, so from
+                    # the first new image on, every image is uploaded, in file order.
+                    previous = image_ids(old)
+                    upload = False
+                    for index, ref in enumerate(image_references(value)):
+                        upload = upload or previous[index:index + 1] != [ref["id"]]
+                        if upload:
                             row = self.db.execute("SELECT name,data FROM images WHERE id=?", (ref["id"],)).fetchone()
+                            if row is None:
+                                raise ValueError("An image's bytes are missing on this device.")
                             images[ref["id"]] = {"name": row[0], "data": base64.b64encode(row[1]).decode()}
                 changes.append({"kind": kind, "id": id, "value": value, "images": images})
             return {"result": result, "changes": changes}
@@ -86,10 +93,7 @@ class AccountStore(Store):
             cleanup = set()
             for kind, id, value, images in rows:
                 previous = self.get(kind, id)
-                if previous and kind == "note":
-                    cleanup.update(r["id"] for r in previous.get("attachments", []))
-                if previous and kind == "artifact" and isinstance(previous.get("thumbnail"), dict):
-                    cleanup.add(previous["thumbnail"]["id"])
+                cleanup.update(image_ids(previous))
                 if value is None:
                     self.delete(kind, id)
                     continue

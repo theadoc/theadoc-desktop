@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../../entities/workspace/storage';
-import { CardText } from './CardText';
+import { CardSide } from './CardText';
 import { practiceQueue } from './schedule';
 
 /** The four answers and the learning event score each records. */
@@ -47,8 +47,8 @@ export function Practice({ data, deck, onReviewed, onDone }) {
 
   return <section className="flex max-w-2xl flex-col gap-4 p-6" aria-live="polite" aria-label="Practice">
     <p className="text-xs text-base-content/65">{due.length} due · {fresh.length} new</p>
-    <CardText className="text-xl">{card.front}</CardText>
-    {revealed && <CardText className="border-t border-base-300 pt-4">{card.back}</CardText>}
+    <CardSide card={card} side="front" className="text-xl" />
+    {revealed && <CardSide card={card} side="back" className="border-t border-base-300 pt-4" />}
     {error && <p role="alert" className="alert alert-error">{error}</p>}
     <div className="flex flex-wrap gap-2">
       {revealed

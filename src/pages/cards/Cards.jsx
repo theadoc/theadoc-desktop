@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useRead } from '../../entities/workspace/useRead';
 import { CardEditor } from './CardEditor';
-import { CardText } from './CardText';
+import { sideLine } from './CardText';
 import { Practice } from './Practice';
 import { decks, practiceQueue } from './schedule';
 
@@ -15,7 +15,7 @@ export function Cards() {
   const { value: data, error } = useRead('listCards', undefined, revision);
   const [deck, setDeck] = useState('');
   const cards = data?.cards ?? [];
-  const shown = cards.filter((card) => !deck || card.tags?.includes(deck)).sort((a, b) => a.front.localeCompare(b.front));
+  const shown = cards.filter((card) => !deck || card.tags?.includes(deck)).sort((a, b) => sideLine(a, 'front').localeCompare(sideLine(b, 'front')));
   const { due, fresh } = data ? practiceQueue(data, deck) : { due: [], fresh: [] };
   const open = cards.find((card) => card.id === id);
   const back = () => navigate('/cards');
@@ -37,8 +37,8 @@ export function Cards() {
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {shown.map((card) => <li key={card.id}><Link aria-current={card.id === id ? 'page' : undefined} to={`/cards/${card.id}`}
           className={`block px-3 py-2 text-sm hover:bg-base-200 ${card.id === id ? 'bg-base-300' : ''} ${card.suspended ? 'text-base-content/50' : ''}`}>
-          <span className="block truncate font-medium">{card.front.replace(/^#+\s*/u, '').split('\n')[0]}</span>
-          <span className="block truncate text-base-content/65">{card.back.split('\n')[0]}</span>
+          <span className="block truncate font-medium">{sideLine(card, 'front')}</span>
+          <span className="block truncate text-base-content/65">{sideLine(card, 'back')}</span>
         </Link></li>)}
       </ul>
     </aside>

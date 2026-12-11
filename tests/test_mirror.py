@@ -224,7 +224,7 @@ class PlanTest(unittest.TestCase):
         self.write(f"notes/{id}.json", value)
         result = self.run_pass([])
         self.assertEqual([c["key"].split('"')[1] for c in result["olymp"]], ["artifact"])
-        self.assertEqual(result["refused"][0]["reason"], "Images can't be attached or removed in the folder.")
+        self.assertEqual(result["refused"][0]["reason"], "Images can't be added, removed or changed in the folder.")
 
     def test_attachments_are_written_one_way(self):
         id, value = self.note()
