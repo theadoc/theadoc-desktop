@@ -15,16 +15,14 @@ import re
 from academic import artifact_for
 
 # Gestalt kinds whose records get a folder of their own (`<kind>s/<id>.json`).
-FOLDER_KINDS = ("note", "topic", "artifact", "annotation", "card",
+FOLDER_KINDS = ("note", "topic", "artifact", "annotation", "card", "learningEvent",
                 "gestalter-inbox-text", "gestalter-academic-source")
 FOLDERS = {kind + "s": kind for kind in FOLDER_KINDS}
-PROGRESS = "progress"
-RESERVED = set(FOLDERS) | {PROGRESS}
-UUID_KINDS = {"note", "annotation", "card"}
+RESERVED = set(FOLDERS)
+UUID_KINDS = {"note", "annotation", "card", "learningEvent"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 SAFE = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
 CONFLICT = ".sync-conflict-"
-PROGRESS_PREFIX = "vizint/progress/"
 
 # Mass-deletion guard: a pass deleting more than this pauses and asks.
 GUARD_ABSOLUTE = 25
@@ -102,15 +100,6 @@ def key_to_path(key):
         if (isinstance(pair, list) and len(pair) == 2 and pair[0] in FOLDER_KINDS
                 and isinstance(pair[1], str) and pair[1] and js_string(pair) == key[len("gestalt/"):]):
             return f"{pair[0]}s/{encode_id(pair[1])}.json"
-    if key.startswith(PROGRESS_PREFIX):
-        rest = key[len(PROGRESS_PREFIX):]
-        view, slash, id = rest.rpartition("/")
-        try:
-            name = json.loads(view) if slash else None
-        except ValueError:
-            name = None
-        if isinstance(name, str) and name and js_string(name) == view and id:
-            return f"{PROGRESS}/{encode_directory(name)}/{encode(id)}.json"
     segments = key.split("/")
     parts = [encode_directory(s) for s in segments[:-1]] + [encode(segments[-1]) + ".json"]
     if len(segments) > 1 and segments[0] in RESERVED:
@@ -131,8 +120,6 @@ def path_to_key(path):
     try:
         if len(parts) == 2 and parts[0] in FOLDERS:
             return "gestalt/" + js_string([FOLDERS[parts[0]], decode_id(parts[1])])
-        if len(parts) == 3 and parts[0] == PROGRESS:
-            return PROGRESS_PREFIX + js_string(decode(parts[1], encode_directory)) + "/" + decode(parts[2])
         if parts[0] in RESERVED:
             return None
         escaped = parts[0].startswith("%") and parts[0][1:] in RESERVED
@@ -196,9 +183,8 @@ def check(key, value, current):
             return "Images can't be attached or removed in the folder."
         if kind == "artifact" and value.get("thumbnail") != before.get("thumbnail"):
             return "Thumbnails can't be changed in the folder."
-    elif key.startswith(PROGRESS_PREFIX):
-        if not isinstance(value, dict):
-            return "A progress event must be a JSON object."
+        if kind == "learningEvent" and before and value != before:
+            return "A learning event is written once and never changed."
     return None
 
 

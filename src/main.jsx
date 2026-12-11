@@ -6,6 +6,7 @@ import { Brand } from './dumb/Brand';
 import { ToastProvider } from './dumb/Toasts';
 import { Notes } from './pages/notes/Notes';
 import { Lists } from './pages/lists/Lists';
+import { Cards } from './pages/cards/Cards';
 import { Goal } from './pages/goal/Goal';
 import { Inbox } from './pages/inbox/Inbox';
 import { Sources } from './pages/sources/Sources';
@@ -27,6 +28,7 @@ function Frame() {
         <nav className="flex flex-wrap gap-1" aria-label="Workspace">
           <NavLink to="/notes" className="nav-link">Notes</NavLink>
           <NavLink to="/lists" className="nav-link">Lists</NavLink>
+          <NavLink to="/cards" className="nav-link">Cards</NavLink>
           <NavLink to="/goal" className="nav-link">Goal</NavLink>
           <NavLink to="/zettelkasten" className="nav-link">Zettelkasten</NavLink>
           <NavLink to="/sources" className="nav-link">Academic Sources</NavLink>
@@ -45,6 +47,7 @@ const router = createHashRouter([{
     { index: true, element: <Navigate to="/notes" replace /> },
     { path: 'notes/:id?', element: <Notes /> },
     { path: 'lists', element: <Lists /> },
+    { path: 'cards/:id?', element: <Cards /> },
     { path: 'goal', element: <Goal /> },
     { path: 'zettelkasten/:id?', element: <Zettelkasten /> },
     { path: 'inbox/:itemId?/:id?', element: <Inbox /> },

@@ -149,6 +149,22 @@ async function main() {
     await placement.getByLabel('Placement target').selectOption({ label: 'First observation' });
     await placement.getByRole('button', { name: 'Branch from', exact: true }).click();
     await outline(page).getByRole('button', { name: 'Side thought', exact: true }).waitFor();
+
+    // A card, practised once: the review is a learning event that syncs with the card.
+    await page.getByRole('link', { name: 'Cards', exact: true }).click();
+    await page.getByRole('link', { name: 'New card' }).click();
+    await page.getByLabel('Front').fill('# xin chào');
+    await page.getByLabel('Back').fill('hello');
+    await page.getByLabel(/^Tags/).fill('Vietnamese');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('0 due · 1 new', { exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Practise' }).click();
+    await page.getByRole('heading', { name: 'xin chào' }).waitFor();
+    await page.keyboard.press('Space');
+    await page.getByRole('region', { name: 'Practice' }).getByText('hello', { exact: true }).waitFor();
+    await page.keyboard.press('3');
+    await page.getByText('All done for now.').waitFor();
+    await page.getByText('0 due · 0 new', { exact: true }).waitFor();
     await close(author);
 
     async function verify(view, withImport) {
@@ -186,6 +202,9 @@ async function main() {
     await verify(peer.page, true);
     await peer.page.getByRole('button', { name: 'Delete', exact: true }).first().click();
     await peer.page.getByText('1 left', { exact: true }).waitFor();
+    await peer.page.getByRole('link', { name: 'Cards', exact: true }).click();
+    await peer.page.getByRole('link', { name: /xin chào/ }).waitFor();
+    await peer.page.getByText('0 due · 0 new', { exact: true }).waitFor();
     await verify(restarted.page, false);
     await close(peer);
     await close(restarted);
@@ -195,7 +214,7 @@ async function main() {
     for (const [name, bytes] of Object.entries(sources)) assert.deepEqual(await fs.readFile(path.join(source, name)), bytes);
     assert.equal(await fs.readlink(path.join(source, 'linked.txt')), '01-observations.txt');
     assert.deepEqual(failures, []);
-    console.log('A fresh Olymp profile received the inbox, note links, root, follower and branch from the online author. Its removal synced back live.');
+    console.log('A fresh Olymp profile received the inbox, note links, root, follower, branch and a practised card from the online author. Its removal synced back live.');
   } finally {
     for (const app of children) {
       const exited = app.waitForEvent('close').catch(() => {});

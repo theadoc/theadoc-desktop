@@ -33,12 +33,11 @@ class KeysTest(unittest.TestCase):
             'gestalt/["gestalter-inbox-text","abc"]',
             'gestalt/["unknown-kind","abc"]',
             'gestalt/["note","name-looking"]',
-            'vizint/progress/"cards"/' + str(uuid4()),
-            'vizint/progress/"odd view.files"/x',
-            'theadoc/signal/v1/["tatoeba-reading","vie-word:xin chào","2026-12-09"]',
+            'gestalt/["learningEvent","' + str(uuid4()) + '"]',
+            'odd/view.files/x',
             'theadoc/opened/v1/"world-map"',
             "todos/202612081200", "todos/schema", "calendar/x",
-            "notes", "notes/plain", "progress/x/y", "cards",
+            "notes", "notes/plain", "learningEvents/x/y", "cards",
             ".hidden/x", "a//b", "", "a.files/b", "a/b.files", "%25", "ü/ß",
         ]
         paths = set()
@@ -52,14 +51,26 @@ class KeysTest(unittest.TestCase):
         id = str(uuid4())
         self.assertEqual(key_to_path(note_key(id)), f"notes/{id}.json")
         self.assertEqual(key_to_path('gestalt/["topic","name:62"]'), "topics/name-62.json")
-        self.assertEqual(key_to_path('vizint/progress/"cards"/' + id), f"progress/cards/{id}.json")
+        self.assertEqual(key_to_path('gestalt/["learningEvent","' + id + '"]'), f"learningEvents/{id}.json")
         self.assertEqual(key_to_path("todos/202612081200"), "todos/202612081200.json")
 
     def test_non_records(self):
         for path in [".stignore.json", "notes/.x.json.tmp", "notes/a.sync-conflict-20261209-120000-mac.json",
                      "notes/a.md", "todos/.x.json", "notes/a.files/0", "a.files/0.json", "notes/x/y.json",
-                     "progress/x.json", "notes", "%XY.json", "a%41.json", ".dot/approved.json"]:
+                     "learningEvents/x/y.json", "notes", "%XY.json", "a%41.json", ".dot/approved.json"]:
             self.assertIsNone(path_to_key(path), path)
+
+
+class CheckTest(unittest.TestCase):
+    def test_learning_events_are_written_once(self):
+        id = str(uuid4())
+        key = 'gestalt/["learningEvent","' + id + '"]'
+        event = {"kind": "learningEvent", "id": id, "at": 1765440000000, "about": [{"ref": "card:x"}],
+                 "score": 1, "source": "j2/cards"}
+        self.assertIsNone(mirror.check(key, event, None))
+        self.assertIsNone(mirror.check(key, event, {"value": event}))
+        self.assertIn("never changed", mirror.check(key, {**event, "score": -2}, {"value": event}))
+        self.assertIn("UUIDv4", mirror.check('gestalt/["learningEvent","x"]', {**event, "id": "x"}, None))
 
 
 class PlanTest(unittest.TestCase):

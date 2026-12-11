@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "learningEvent",
+    "id": "0b7f9c2e-6a41-4d8e-9f3a-5c2d1e7b8a90",
+    "at": 1765440000000,
+    "about": [{ "ref": "card:5c1e8a0e-3f4b-4d2a-9b7c-2e6f8a9d0b13" }],
+    "score": 1,
+    "source": "j2/cards"
+  },
+  {
+    "kind": "learningEvent",
+    "id": "c3e5a7d9-1b2f-4a6c-8e0d-2f4a6c8e0b1d",
+    "at": 1765440060000,
+    "about": [{ "ref": "wikidata:Q419", "label": "Peru" }, { "ref": "topic:geography", "label": "geography" }],
+    "score": -1,
+    "source": "theadoc/world-map",
+    "data": { "answer": "wikidata:Q298" }
+  },
+  {
+    "kind": "learningEvent",
+    "id": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+    "at": 1765440120000,
+    "about": [{ "ref": "vie-word:xin chào" }],
+    "source": "theadoc/tatoeba-reading"
+  }
+]

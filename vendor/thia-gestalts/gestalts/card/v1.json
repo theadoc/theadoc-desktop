@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://thia.example/gestalts/card/v1.json",
   "title": "Card",
-  "description": "A flashcard: a front to recall from and a back to check against. Mint an independent UUID at creation and never change it: review history refers to it. Reviews are progress events of the view `cards`, see core.md.",
+  "description": "A flashcard: a front to recall from and a back to check against. Mint an independent UUID at creation and never change it: learning events refer to it as `card:<id>`. See core.md.",
   "$ref": "../common/v4.json#/$defs/recordIdentity",
   "required": ["front", "back"],
   "properties": {

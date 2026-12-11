@@ -11,7 +11,8 @@ const scope = session && JSON.stringify([service, session.account.id]);
 const sql = (method, ...args) => window.gestalter.call('account', scope, method, args);
 const lock = work => navigator.locks.request('olymp:' + scope, work);
 const sourceKinds = new Set(['artifact', 'annotation', 'gestalter-academic-source']);
-const projectionKinds = new Set(['note', 'topic', 'gestalter-inbox-text', ...sourceKinds]);
+const learningKinds = new Set(['card', 'learningEvent']);
+const projectionKinds = new Set(['note', 'topic', 'gestalter-inbox-text', ...sourceKinds, ...learningKinds]);
 let localNames = new Map();
 let replica;
 // Plain-file copy state; see the mirror section at the end.
@@ -38,7 +39,9 @@ async function save(state) {
   for (const group of sdk.entries(state.base.heads)) {
     const old = before.get(group.key);
     const next = visible(group);
-    const backfill = !previous?.academicProjection && sourceKinds.has(next?.value.kind);
+    // Kinds added to the projection later are projected once from the whole base.
+    const backfill = (!previous?.academicProjection && sourceKinds.has(next?.value.kind))
+      || (!previous?.learningProjection && learningKinds.has(next?.value.kind));
     if (!backfill && JSON.stringify(old?.ids) === JSON.stringify(next?.ids)) continue;
     if (!next) {
       if (old) rows.push([old.value.kind, old.value.id, null, []]);
@@ -67,7 +70,7 @@ async function save(state) {
     }
     rows.push([value.kind, value.id, value, images]);
   }
-  await sql('save', { ...state, academicProjection: true }, rows);
+  await sql('save', { ...state, academicProjection: true, learningProjection: true }, rows);
   if (rows.length) window.dispatchEvent(new Event('replica-change'));
 }
 
@@ -82,7 +85,7 @@ if (session) {
   }, { socket: () => new WebSocket(service.replace(/^http/, 'ws') + '/v1/relay') });
   await lock(async () => {
     const previous = await sql('state');
-    if (previous && !previous.academicProjection) await save(previous);
+    if (previous && !(previous.academicProjection && previous.learningProjection)) await save(previous);
   });
   replica.start();
   addEventListener('pagehide', () => replica.close());
@@ -118,7 +121,7 @@ export async function logout() {
 const noteWrites = new Set(['saveNote', 'deleteNote', 'link', 'attachImage', 'detachImage', 'placeNote']);
 const writes = new Set([...noteWrites, 'importInbox', 'deferInbox', 'removeInbox', 'restoreRecord',
   'importSources', 'saveSource', 'deleteSource', 'editSourceLinks', 'reconcileSource', 'addAnnotation', 'saveList',
-  'startGoal', 'addProgress']);
+  'startGoal', 'addProgress', 'saveCard', 'deleteCard', 'reviewCard']);
 export async function call(method, args, observed) {
   if (!session || method === 'pickInboxFolder' || method === 'saveBibtexFile' || method === 'openUrl')
     return window.gestalter.call(method, ...args);

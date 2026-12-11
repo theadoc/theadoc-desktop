@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thia.example/gestalts/learningEvent/v1.json",
+  "title": "Learning event",
+  "description": "One thing a learner did with some things: a card review, an answer in a view, a reading. Written once and never changed. Schedules and summaries are derived from these events; see core.md.",
+  "$ref": "../common/v5.json#/$defs/recordIdentity",
+  "required": ["at", "about", "source"],
+  "properties": {
+    "kind": {
+      "const": "learningEvent"
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 1735689600000,
+      "description": "Unix milliseconds. Earlier times come from an unset clock and are refused."
+    },
+    "about": {
+      "type": "array",
+      "description": "What the learner worked on, as learning-signal refs; a card review names `card:<card id>`.",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": ["ref"],
+        "properties": {
+          "ref": { "$ref": "../common/v5.json#/$defs/ref" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "score": {
+      "type": "integer",
+      "minimum": -2,
+      "maximum": 2,
+      "not": { "const": 0 },
+      "description": "How it went, when it was assessed: negative failed, positive succeeded; -2 again, -1 hard, 1 good, 2 easy for spaced repetition, -1 or 1 for plain wrong or right. Absent for unassessed work such as reading."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$",
+      "maxLength": 100,
+      "description": "Who recorded it: an app, optionally with its view, such as `theadoc/world-map`, `theadoc/cards`, `theadoc-desktop/cards` or `j2/cards`."
+    },
+    "data": {
+      "type": "object",
+      "description": "Details the source keeps for itself, such as the wrong answer chosen. Other apps ignore it."
+    }
+  },
+  "unevaluatedProperties": false
+}

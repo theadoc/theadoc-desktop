@@ -21,6 +21,7 @@ READS = {
     "listInbox": "list_inbox", "getInboxItem": "inbox_item", "listLists": "lists", "getGoal": "goal",
     "sourceLibrary": "source_library", "previewBibtex": "preview_bibtex",
     "sourceLinks": "source_links", "sourceDetails": "source_details", "exportBibtex": "export_bibtex",
+    "listCards": "cards",
 }
 WRITES = {
     "saveNote": "edit_note", "deleteNote": "delete_note", "link": "link",
@@ -30,6 +31,7 @@ WRITES = {
     "importSources": "import_sources", "saveSource": "save_source", "deleteSource": "delete_source", "editSourceLinks": "edit_source_links",
     "reconcileSource": "reconcile_source", "addAnnotation": "add_annotation", "saveList": "save_list",
     "startGoal": "start_goal", "addProgress": "add_progress",
+    "saveCard": "save_card", "deleteCard": "delete_card", "reviewCard": "review_card",
 }
 
 def headline(note):
@@ -88,6 +90,26 @@ def identity(record):
     if not isinstance(kind, str) or not kind or not isinstance(key, str) or not key:
         raise ValueError("Every record needs a kind and ID.")
     return kind, key
+
+
+# Cards and learning events, in theadoc-core's formats (vendor/thia-gestalts:
+# gestalts/card/v1.json and gestalts/learningEvent/v1.json; tests/test_cards.py
+# checks what the store writes against them). A card review is a learning
+# event about `card:<id>` with a score of -2, -1, 1 or 2 (again, hard, good, easy).
+CARD_KEYS = {"kind", "id", "front", "back", "suspended", "tags", "about", "related"}
+SCORES = (-2, -1, 1, 2)
+EARLIEST_EVENT = 1735689600000  # 2025-01-01 UTC; earlier events come from an unset clock
+
+
+def present(text):
+    return isinstance(text, str) and bool(text.strip())
+
+
+def card_id(id):
+    """Existing cards keep whatever id they came with (the J2 migration derived some)."""
+    if not isinstance(id, str) or not id:
+        raise ValueError("Invalid card ID.")
+    return id
 
 
 class Store:
@@ -729,3 +751,53 @@ class Store:
         if row is None:
             raise ValueError("Image data is unavailable.")
         return f"data:{row['media_type']};base64,{base64.b64encode(row['data']).decode('ascii')}"
+
+    def cards(self):
+        """All cards, and every learning event about one, for the cards page to schedule."""
+        cards = [json.loads(row["body"]) for row in self.db.execute("SELECT body FROM records WHERE kind='card'")]
+        events = [json.loads(row["body"]) for row in self.db.execute("""
+            SELECT body FROM records WHERE kind='learningEvent' AND EXISTS (
+                SELECT 1 FROM json_each(body, '$.about') WHERE json_each.value ->> '$.ref' LIKE 'card:%')""")]
+        return {"cards": cards, "events": events}
+
+    def save_card(self, fields, id=None):
+        """Creates a card, or edits the one with `id`, keeping the fields the editor doesn't show."""
+        if not isinstance(fields, dict) or not present(fields.get("front")) or not present(fields.get("back")):
+            raise ValueError("A card needs a front and a back.")
+        tags = fields.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+            raise ValueError("Invalid tags.")
+        with self.transaction():
+            existing = self.get("card", card_id(id)) if id is not None else None
+            if id is not None and existing is None:
+                raise ValueError("This card no longer exists.")
+            card = {key: value for key, value in (existing or {}).items() if key in CARD_KEYS}
+            card.pop("tags", None)
+            card.pop("suspended", None)
+            card.update(kind="card", id=id or str(uuid4()), front=fields["front"], back=fields["back"])
+            tags = list(dict.fromkeys(tag.strip() for tag in tags if present(tag)))
+            if tags:
+                card["tags"] = tags
+            if fields.get("suspended") is True:
+                card["suspended"] = True
+            if card != existing:
+                self.put(card)
+        return card
+
+    def delete_card(self, id):
+        """Deletes the card; its review events stay and are ignored."""
+        with self.transaction():
+            self.delete("card", card_id(id))
+
+    def review_card(self, card, score, at):
+        """Records one review as a learning event, written once and never changed."""
+        if score not in SCORES or isinstance(score, bool) or not isinstance(at, int) or isinstance(at, bool) \
+                or at < EARLIEST_EVENT:
+            raise ValueError("Invalid review.")
+        event = {"kind": "learningEvent", "id": str(uuid4()), "at": at,
+                 "about": [{"ref": "card:" + card_id(card)}], "score": score, "source": "theadoc-desktop/cards"}
+        with self.transaction():
+            if self.get("card", card) is None:
+                raise ValueError("This card no longer exists.")
+            self.put(event)
+        return event

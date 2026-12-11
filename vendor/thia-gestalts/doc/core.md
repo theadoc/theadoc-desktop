@@ -1,6 +1,6 @@
 # theadoc-core
 
-theadoc apps share schemas for notes, topics, artifacts, annotations and cards. Apps own their UI, persistence, and additional record shapes. Compare a record's `(kind, id)` pair to determine its identity.
+theadoc apps share schemas for notes, topics, artifacts, annotations, cards and learning events. Apps own their UI, persistence, and additional record shapes. Compare a record's `(kind, id)` pair to determine its identity.
 
 ## Topics and artifacts
 
@@ -12,16 +12,19 @@ An edit with the same derived ID changes the display spelling. When a rename cha
 
 Assign a lowercase hyphenated UUIDv4 to each new note or annotation. Preserve the ID when editing or copying the record. A note can carry a title, Main Markdown, Extra Markdown, aliases, tags, attachments, and links to related records. Image references point to bytes in app-owned attachment storage. When apps sync through Olymp, a note's files pair with its attachments in order, and an artifact's first file holds its thumbnail. An annotation points to a typed record and can carry a locator such as a page number.
 
-## Cards and reviews
+## Cards
 
-Assign a lowercase hyphenated UUIDv4 to each new card and never change it: review history refers to it. A card has a Markdown `front` and `back`. Apps show Markdown they can't render as written. A card can be `suspended` (hidden from review, history kept), carry `tags` (a deck is a tag), name the things it practises in `about` as learning-signal refs such as `vie-word:xin chào`, and link `related` records, such as the artifact of the view that provided it.
+Assign a lowercase hyphenated UUIDv4 to each new card and never change it: learning events refer to it. A card has a Markdown `front` and `back`. Apps show Markdown they can't render as written. A card can be `suspended` (hidden from review, history kept), carry `tags` (a deck is a tag), name the things it practises in `about` as learning-signal refs such as `vie-word:xin chào`, and link `related` records, such as the artifact of the view that provided it. A card stores no schedule.
 
-A card stores no schedule. A review is a progress event of the view `cards`, which every app records the same way:
+## Learning events
 
-- Olymp key `vizint/progress/"cards"/<event UUID>`, written once and never changed.
-- Value `{ "view": "cards", "id": <event UUID>, "at": <Unix milliseconds>, "data": { "card": <card UUID>, "grade": "again" | "hard" | "good" | "easy", "device": <optional short name> } }`.
+Everything a learner does is a learning event, the one record of learning history. Assign it a lowercase hyphenated UUIDv4, write it once and never change or delete it. It says when (`at`, Unix milliseconds, not before 2025-01-01), what about (`about`: learning-signal refs, each with an optional display `label`), who recorded it (`source`, an app and optionally its view, such as `theadoc/world-map` or `j2/cards`), and, when the work was assessed, how it went: an integer `score`, negative for failed and positive for succeeded. Spaced repetition uses -2 (again), -1 (hard), 1 (good) and 2 (easy); right-or-wrong work uses -1 and 1. Unassessed work, such as reading, has no score. A source may keep its own details in `data`; other apps ignore them.
 
-An app rebuilds a card's schedule by replaying all its review events in `at` order through FSRS (theadoc's `theadoc/srs`). Ignore events with `at` before 2025-01-01, since they come from an unset clock. A deleted card's events stay and are ignored.
+Apps derive everything else from events and store none of it:
+
+- A card review is an event about `card:<card id>`. A card's schedule is the replay of its scored events in `at` order (ties by `id`) through FSRS, theadoc's `theadoc/srs`, with -2, -1, 1 and 2 as Again, Hard, Good and Easy. Events of deleted cards are ignored.
+- A view's own history is its events, by `source`.
+- What the learner has been doing with a thing, for hints across views, is the events about its ref, and for a card, also about the card's `about` refs.
 
 ## Plain-file folders
 
